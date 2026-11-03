@@ -212,7 +212,8 @@ def main() -> int:
     ap.add_argument("--nao-abrir", action="store_true", help="não abre o navegador no final")
     args = ap.parse_args()
 
-    cfg = configparser.ConfigParser()
+    # interpolation=None: sem isso, "%USERPROFILE%" no config.ini quebra a leitura
+    cfg = configparser.ConfigParser(interpolation=None)
     cfg.read(AQUI / "config.ini", encoding="utf-8")
     sec = cfg["painel"] if cfg.has_section("painel") else {}
 

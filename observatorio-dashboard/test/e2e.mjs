@@ -144,6 +144,24 @@ for (const src of ["sample.xlsx", "sample.csv"]) {
 }
 await browser.close();
 
+// Regressão: o script deve ler o caminho do config.ini mesmo com "%" no valor
+{
+  const { mkdtempSync, copyFileSync, writeFileSync, existsSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { execFileSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "obs-cfg-"));
+  for (const f of ["observatorio.html", "atualizar_painel.py"]) copyFileSync(here("../dist/" + f), join(dir, f));
+  const pasta = join(dir, "dados 100%");
+  (await import("node:fs")).mkdirSync(pasta);
+  copyFileSync(here("./sample.csv"), join(pasta, "Observatorio export.csv"));
+  writeFileSync(join(dir, "config.ini"), readFileSync(here("../dist/config.ini"), "utf8").replace(/^planilha = .*$/m, `planilha = ${pasta}`).replace(/^abrir_ao_final = .*$/m, "abrir_ao_final = nao"));
+  let ok = false, msg = "";
+  try { msg = execFileSync("python3", ["-I", join(dir, "atualizar_painel.py")], { encoding: "utf8", stdio: "pipe" }); ok = existsSync(join(dir, "painel_observatorio.html")); }
+  catch (e) { msg = String(e.stderr || e.message).trim().split("\n").pop(); }
+  check("script lê caminho do config.ini (com % no valor)", ok, msg.trim().split("\n").pop());
+}
+
 check("sem erros de console/rede", errors.length === 0, errors.slice(0, 5).join(" | "));
 console.log(failed ? `\n${failed} verificação(ões) falharam` : "\nTodas as verificações passaram");
 process.exit(failed ? 1 : 0);
