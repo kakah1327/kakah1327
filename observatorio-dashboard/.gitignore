@@ -1,0 +1,4 @@
+node_modules/
+test/out/
+test/*.xlsx
+test/sample*

@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observatório Whisper Mail</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --surface-2: #f2f1ee;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11,11,11,0.10);
+  --series-1: #2a78d6;
+  --series-1-soft: #cde2fb;
+  --accent: #660099;
+  --critical: #d03b3b;
+  --warning: #fab219;
+  --good: #0ca30c;
+  --focus: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --surface-2: #232321;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+    --series-1-soft: #184f95;
+    --accent: #c77dff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --surface-2: #232321;
+  --ink: #f0efec;
+  --ink-2: #c3c2b7;
+  --muted: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255,255,255,0.10);
+  --series-1: #3987e5;
+  --series-1-soft: #184f95;
+  --accent: #c77dff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 16px 48px; }
+header.top {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 20px 0 12px;
+}
+header.top h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+header.top h1 span { color: var(--accent); }
+header.top .meta { color: var(--ink-2); font-size: 13px; }
+header.top .spacer { flex: 1; }
+.btn {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 12px; cursor: pointer;
+}
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:focus-visible, input:focus-visible, select:focus-visible, .tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Drop zone */
+.drop {
+  margin-top: 40px; border: 2px dashed var(--axis); border-radius: 16px;
+  background: var(--surface); padding: 56px 24px; text-align: center;
+}
+.drop.over { border-color: var(--accent); background: var(--surface-2); }
+.drop h2 { margin: 0 0 8px; font-size: 20px; }
+.drop p { margin: 4px 0; color: var(--ink-2); }
+.drop .privacy { margin-top: 20px; font-size: 13px; color: var(--muted); }
+.loading { margin-top: 16px; color: var(--ink-2); min-height: 20px; }
+
+/* Filters */
+.filters {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end;
+  background: var(--page); padding: 10px 0 12px; border-bottom: 1px solid var(--grid);
+}
+@media (min-width: 760px) { .filters { position: sticky; top: 0; z-index: 5; } }
+.filters label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
+.filters select, .filters input[type=date] {
+  min-width: 140px; max-width: 220px; padding: 6px 8px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+}
+.filters .reset { align-self: end; }
+.active-count { font-size: 12px; color: var(--ink-2); align-self: center; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin: 16px 0 12px; border-bottom: 1px solid var(--grid); overflow-x: auto; }
+.tab {
+  background: none; border: 0; padding: 10px 14px; cursor: pointer; color: var(--ink-2);
+  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
+}
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* Cards */
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(12, 1fr); }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; min-width: 0;
+}
+.card h3 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+.card .sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+.span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; }
+.span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+@media (max-width: 1000px) { .span-3 { grid-column: span 6; } .span-4, .span-6, .span-8 { grid-column: span 12; } }
+@media (max-width: 560px) { .span-3 { grid-column: span 12; } }
+
+.kpi .label { font-size: 13px; color: var(--ink-2); }
+.kpi .value { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; margin-top: 4px; }
+.kpi .detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.kpi .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+/* Horizontal bars (HTML) */
+.hbars { display: flex; flex-direction: column; gap: 6px; }
+.hbar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; gap: 10px; align-items: center; padding: 2px 4px; border-radius: 6px; }
+.hbar:hover { background: var(--surface-2); }
+.hbar .name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar .track { height: 14px; position: relative; }
+.hbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.hbar .val { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.hbar .ref { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--ink-2); }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+.legend-ref { font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
+.legend-ref i { display: inline-block; width: 1px; height: 12px; background: var(--ink-2); vertical-align: -2px; margin: 0 6px 0 2px; }
+
+.chart-box { position: relative; height: 240px; }
+
+.controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+.controls label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
+.controls select, .controls input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+.controls input[type=number] { width: 90px; }
+.controls input[type=search] { width: 260px; max-width: 100%; }
+.controls .check { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+
+/* Table */
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { background: var(--surface-2); font-weight: 600; position: sticky; top: 0; white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.long { min-width: 260px; max-width: 460px; }
+td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--surface-2); white-space: nowrap; }
+.pill.alert::before { content: "⚠ "; color: var(--critical); }
+.pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+
+.notice {
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--warning);
+  border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 13px; color: var(--ink-2);
+}
+.notice strong { color: var(--ink); }
+
+#tooltip {
+  position: fixed; pointer-events: none; z-index: 50; display: none;
+  background: var(--ink); color: var(--page); font-size: 12px; padding: 6px 9px; border-radius: 6px;
+  max-width: 320px; box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Observatório <span>Whisper Mail</span></h1>
+    <div class="meta" id="fileMeta"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="btnTheme" type="button" title="Alternar tema claro/escuro">◐ Tema</button>
+    <button class="btn" id="btnOther" type="button" hidden>Carregar outro arquivo</button>
+  </header>
+
+  <section id="loader">
+    <div class="drop" id="drop">
+      <h2>Carregue a planilha do Observatório</h2>
+      <p>Arraste o arquivo <strong>.xlsx</strong> ou <strong>.csv</strong> aqui, ou</p>
+      <p style="margin-top:12px"><button class="btn primary" id="btnPick" type="button">Escolher arquivo</button></p>
+      <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv" hidden>
+      <p class="privacy">🔒 O arquivo é lido só neste navegador. Nada é enviado para a internet.</p>
+      <div class="loading" id="loading" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="app" hidden>
+    <div class="filters" id="filters">
+      <label>De <input type="date" id="fFrom"></label>
+      <label>Até <input type="date" id="fTo"></label>
+      <span id="dimFilters" style="display:contents"></span>
+      <button class="btn reset" id="btnReset" type="button">Limpar filtros</button>
+      <span class="active-count" id="activeCount"></span>
+    </div>
+    <div id="notices"></div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="geral" aria-selected="true">Visão geral</button>
+      <button class="tab" role="tab" data-tab="pessoas" aria-selected="false">Qualidade por pessoa</button>
+      <button class="tab" role="tab" data-tab="temas" aria-selected="false">Temas e pendências</button>
+      <button class="tab" role="tab" data-tab="detalhe" aria-selected="false">Detalhe</button>
+    </nav>
+
+    <!-- Visão geral -->
+    <div class="page" data-page="geral">
+      <div class="grid" id="kpis"></div>
+      <div class="grid" style="margin-top:14px">
+        <div class="card span-6"><h3>Volume de e-mails</h3><p class="sub" id="volSub">por dia</p><div class="chart-box"><canvas id="chVol"></canvas></div></div>
+        <div class="card span-6"><h3>% de e-mails com alerta</h3><p class="sub" id="rateSub">por dia</p><div class="chart-box"><canvas id="chRate"></canvas></div></div>
+        <div class="card span-6"><h3>Alerta principal</h3><p class="sub">E-mails por tipo de alerta (exclui "Nenhum")</p><div id="barAlertaPrincipal"></div></div>
+        <div class="card span-6"><h3>Incidência de cada alerta</h3><p class="sub">% dos e-mails com o alerta marcado como "Sim"</p><div id="barFlags"></div></div>
+      </div>
+    </div>
+
+    <!-- Qualidade por pessoa -->
+    <div class="page" data-page="pessoas" hidden>
+      <div class="controls">
+        <label>Indicador
+          <select id="metric"></select>
+        </label>
+        <label>Volume mínimo para entrar no ranking
+          <input type="number" id="minVol" min="1" value="30">
+        </label>
+      </div>
+      <p class="legend-ref"><i></i>linha vertical = média geral do filtro atual</p>
+      <div class="grid">
+        <div class="card span-6"><h3>Ranking de supervisores</h3><p class="sub" id="supSub"></p><div id="barSup"></div></div>
+        <div class="card span-6"><h3>Ranking de operadores</h3><p class="sub" id="opSub"></p><div id="barOp"></div></div>
+        <div class="card span-4"><h3>Por fornecedor</h3><p class="sub" id="fornSub"></p><div id="barForn"></div></div>
+        <div class="card span-4"><h3>Por modelo de trabalho</h3><p class="sub" id="modSub"></p><div id="barMod"></div></div>
+        <div class="card span-4"><h3>Tipos de erro de comunicação</h3><p class="sub">E-mails por oportunidade identificada (exclui "Nenhuma")</p><div id="barOpCom"></div></div>
+      </div>
+    </div>
+
+    <!-- Temas e pendências -->
+    <div class="page" data-page="temas" hidden>
+      <div class="grid">
+        <div class="card span-6"><h3>Tema do portal</h3><p class="sub">E-mails por tema</p><div id="barTema"></div></div>
+        <div class="card span-6"><h3>Motivo do contato</h3><p class="sub">Top 15 motivos</p><div id="barMotivo"></div></div>
+        <div class="card span-4"><h3>Status de autorização</h3><p class="sub">E-mails por status</p><div id="barAut"></div></div>
+        <div class="card span-4"><h3>Status de resolução</h3><p class="sub">E-mails por status</p><div id="barRes"></div></div>
+        <div class="card span-4"><h3>Tipo de resposta</h3><p class="sub">E-mails por tipo</p><div id="barTipo"></div></div>
+        <div class="card span-12"><h3>Pendências de análise da IA</h3><p class="sub" id="pendSub"></p><div id="barPend"></div></div>
+      </div>
+    </div>
+
+    <!-- Detalhe -->
+    <div class="page" data-page="detalhe" hidden>
+      <div class="controls">
+        <label>Buscar (assunto, resumo, operador, cliente…)
+          <input type="search" id="q" placeholder="ex.: segunda via">
+        </label>
+        <label class="check"><input type="checkbox" id="onlyAlert"> Só e-mails com alerta</label>
+        <button class="btn" id="btnCsv" type="button">Exportar CSV (filtro atual)</button>
+      </div>
+      <div class="table-wrap"><table id="tbl"></table></div>
+      <div class="pager"><button class="btn" id="prev" type="button">‹ Anterior</button><span id="pageInfo"></span><button class="btn" id="next" type="button">Próxima ›</button></div>
+    </div>
+  </section>
+</div>
+<div id="tooltip" role="tooltip"></div>
+
+<script>/*__XLSX__*/</script>
+<script>/*__CHARTJS__*/</script>
+<script>
+"use strict";
+// ---------- Utilidades ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const nf = new Intl.NumberFormat("pt-BR");
+const pf = new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmtN = n => nf.format(n);
+const fmtP = p => (isFinite(p) ? pf.format(p) : "–");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const EMPTY = "(vazio)";
+const clean = v => {
+  if (v === null || v === undefined) return EMPTY;
+  const s = String(v).trim();
+  return s === "" ? EMPTY : s;
+};
+const isSim = v => /^(sim|s|true|verdadeiro|yes|1)$/i.test(String(v ?? "").trim());
+const isNone = v => {
+  const n = norm(v);
+  return n === "" || n === "nenhum" || n === "nenhuma" || n === "na" || n === "nao" || n === "vazio";
+};
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// ---------- Datas ----------
+// Aceita serial do Excel (46216.125), Date, "dd/mm/aaaa [hh:mm]" e ISO.
+function toDate(v) {
+  if (v === null || v === undefined || v === "") return null;
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  if (typeof v === "number") {
+    if (v < 20000 || v > 80000) return null;
+    const ms = Math.round((v - 25569) * 86400000); // 25569 = 1970-01-01
+    const d = new Date(ms);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+  }
+  const s = String(v).trim();
+  if (/^\d+([.,]\d+)?$/.test(s)) return toDate(parseFloat(s.replace(",", ".")));
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    let y = +m[3]; if (y < 100) y += 2000;
+    const d = new Date(y, +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
+    return isNaN(d) ? null : d;
+  }
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (m) {
+    const d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+    return isNaN(d) ? null : d;
+  }
+  return null;
+}
+const pad = n => String(n).padStart(2, "0");
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtDay = k => { const [y, m, d] = k.split("-"); return `${d}/${m}/${y}`; };
+function weekKey(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const dow = (x.getDay() + 6) % 7; // segunda = 0
+  x.setDate(x.getDate() - dow);
+  return dayKey(x);
+}
+
+// ---------- Mapeamento de colunas ----------
+// Cada campo aceita alguns nomes; a comparação ignora acento, caixa e "_".
+const FIELDS = {
+  dataEmail: ["Data_Email", "DataEmail"],
+  created: ["Created", "Criado"],
+  fornecedor: ["Fornecedor"],
+  modelo: ["Modelo_Trabalho"],
+  supervisor: ["Supervisor"],
+  emailOperador: ["Email_Operador"],
+  operador: ["Operador"],
+  tema: ["Tema_Portal"],
+  motivo: ["Motivo_Contato"],
+  motivoDet: ["Motivo_Contato_Detalhado"],
+  alertaPrincipal: ["Alerta_Principal"],
+  opCom: ["Oportunidade_Comunicacao"],
+  opQual: ["Oportunidade_Qualidade"],
+  statusAut: ["Status_Autorizacao"],
+  statusRes: ["Status_Resolucao"],
+  tipoResp: ["Tipo_Resposta"],
+  assunto: ["Assunto", "Title"],
+  resumo: ["Resumo_IA"],
+  emailCliente: ["Email_Cliente"],
+  remetente: ["Remetente"],
+};
+const REQUIRED_FOR = {
+  alertaPrincipal: "gráfico de alerta principal e % com alerta",
+  supervisor: "ranking de supervisores",
+  emailOperador: "ranking de operadores",
+  dataEmail: "séries por dia (usando Created como alternativa)",
+  opCom: "tipos de erro de comunicação",
+  tema: "tema do portal",
+};
+
+function mapColumns(headers) {
+  const byNorm = new Map(headers.map(h => [norm(h), h]));
+  const map = {};
+  for (const [key, names] of Object.entries(FIELDS)) {
+    for (const n of names) {
+      const target = norm(n);
+      if (byNorm.has(target)) { map[key] = byNorm.get(target); break; }
+      // nomes com prefixo do SharePoint, ex.: "OData_1.Status_Resolucao"
+      const hit = headers.find(h => norm(h).endsWith(target) && norm(h).startsWith("odata"));
+      if (hit) { map[key] = hit; break; }
+    }
+  }
+  return map;
+}
+
+const FLAG_LABELS = { anexo: "Anexo ausente", reincidencia: "Reincidência", desvio: "Desvio", portal: "Portal", protocolo: "Protocolo não informado", textogenerico: "Texto genérico", comunicacao: "Comunicação" };
+function prettyFlag(h) {
+  const k = norm(h).replace(/^alerta/, "");
+  return FLAG_LABELS[k] || h.replace(/^Alerta_?/i, "").replace(/_/g, " ") || h;
+}
+
+// ---------- Estado ----------
+let ROWS = [];          // linhas processadas
+let COLMAP = {};
+let FLAGS = [];         // [{col, label}]
+let FILTERED = [];
+let CURRENT_TAB = "geral";
+let DETAIL_PAGE = 0;
+const PAGE_SIZE = 50;
+const DIMS = [
+  { key: "fornecedor", label: "Fornecedor" },
+  { key: "modelo", label: "Modelo de trabalho" },
+  { key: "supervisor", label: "Supervisor" },
+  { key: "tema", label: "Tema do portal" },
+  { key: "alertaPrincipal", label: "Alerta principal" },
+];
+const charts = {};
+
+// ---------- Leitura do arquivo ----------
+function pickSheet(wb) {
+  const named = wb.SheetNames.find(n => /observat/i.test(n));
+  if (named) return named;
+  let best = wb.SheetNames[0], bestSize = -1;
+  for (const n of wb.SheetNames) {
+    const ref = wb.Sheets[n]["!ref"];
+    if (!ref) continue;
+    const r = XLSX.utils.decode_range(ref);
+    const size = (r.e.r - r.s.r + 1) * (r.e.c - r.s.c + 1);
+    if (size > bestSize) { bestSize = size; best = n; }
+  }
+  return best;
+}
+
+async function handleFile(file) {
+  const status = $("#loading");
+  status.textContent = `Lendo ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`;
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const t0 = performance.now();
+    const buf = await file.arrayBuffer();
+    const isCsv = /\.csv$/i.test(file.name);
+    let wb;
+    if (isCsv) {
+      // CSV: tenta UTF-8; se aparecer caractere inválido, cai para Windows-1252 (padrão do Excel BR).
+      let text = new TextDecoder("utf-8").decode(buf);
+      if (text.includes("�")) text = new TextDecoder("windows-1252").decode(buf);
+      wb = XLSX.read(text, { type: "string", raw: true, dense: true });
+    } else {
+      wb = XLSX.read(buf, { type: "array", dense: true, cellDates: false, cellHTML: false, cellStyles: false });
+    }
+    const sheetName = pickSheet(wb);
+    status.textContent = `Processando a aba "${sheetName}"…`;
+    await new Promise(r => setTimeout(r, 30));
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: null, raw: true });
+    if (!raw.length) throw new Error("A aba está vazia.");
+    prepare(raw);
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    $("#fileMeta").textContent = `${file.name} · aba "${sheetName}" · ${fmtN(ROWS.length)} linhas · lido em ${secs}s`;
+    $("#loader").hidden = true;
+    $("#app").hidden = false;
+    $("#btnOther").hidden = false;
+    status.textContent = "";
+    buildFilters();
+    applyFilters();
+  } catch (err) {
+    console.error(err);
+    status.textContent = "Não foi possível ler o arquivo: " + (err && err.message ? err.message : err);
+  }
+}
+
+function prepare(raw) {
+  const headers = Object.keys(raw[0]);
+  // garante que colunas que só aparecem depois da 1ª linha entrem no mapeamento
+  for (let i = 1; i < Math.min(raw.length, 50); i++) for (const k of Object.keys(raw[i])) if (!headers.includes(k)) headers.push(k);
+  COLMAP = mapColumns(headers);
+
+  // Colunas Alerta_* com valores Sim/Não viram indicadores
+  const excluded = new Set(["alertaprincipal", "alertasidentificados"]);
+  const sample = raw.slice(0, 2000);
+  FLAGS = headers
+    .filter(h => norm(h).startsWith("alerta") && !excluded.has(norm(h)))
+    .filter(h => {
+      let yn = 0, filled = 0;
+      for (const r of sample) {
+        const v = r[h]; if (v === null || v === "") continue;
+        filled++;
+        if (/^(sim|nao|não|s|n|true|false|verdadeiro|falso)$/i.test(String(v).trim())) yn++;
+      }
+      return filled > 0 && yn / filled >= 0.9;
+    })
+    .map(h => ({ col: h, label: prettyFlag(h) }));
+
+  const C = COLMAP;
+  const get = (r, k) => (C[k] ? r[C[k]] : null);
+  ROWS = raw.map((r, i) => {
+    const d = toDate(get(r, "dataEmail")) || toDate(get(r, "created"));
+    const flags = {};
+    let anyFlag = false;
+    for (const f of FLAGS) { const s = isSim(r[f.col]); flags[f.col] = s; if (s) anyFlag = true; }
+    const ap = clean(get(r, "alertaPrincipal"));
+    const opComV = clean(get(r, "opCom"));
+    const comFlag = FLAGS.find(f => norm(f.col) === "alertacomunicacao");
+    const opCom = C.opCom ? !isNone(opComV) : (comFlag ? flags[comFlag.col] : false);
+    const anyAlert = (C.alertaPrincipal && !isNone(ap)) || anyFlag;
+
+    const operadorNome = clean(get(r, "operador"));
+    let emailOp = clean(get(r, "emailOperador"));
+    if (emailOp !== EMPTY) emailOp = emailOp.toLowerCase();
+    const operador = emailOp !== EMPTY && norm(emailOp) !== "naolocalizado" ? emailOp : operadorNome;
+
+    const motivo = clean(get(r, "motivo"));
+    const tipoResp = clean(get(r, "tipoResp"));
+    const opQual = clean(get(r, "opQual"));
+    const pendMotivo = norm(motivo).startsWith("analisependente");
+    const pendTipo = norm(tipoResp) === "pendente";
+    const pendQual = norm(opQual).startsWith("aguardandoanalise");
+    const pend = pendMotivo || pendTipo || pendQual;
+
+    return {
+      i, d, dk: d ? dayKey(d) : null,
+      fornecedor: clean(get(r, "fornecedor")),
+      modelo: clean(get(r, "modelo")),
+      supervisor: clean(get(r, "supervisor")),
+      operador,
+      tema: clean(get(r, "tema")),
+      motivo,
+      motivoDet: clean(get(r, "motivoDet")),
+      alertaPrincipal: ap,
+      opComV, opCom, anyAlert, flags,
+      statusAut: clean(get(r, "statusAut")),
+      statusRes: clean(get(r, "statusRes")),
+      tipoResp, opQual, pend, pendMotivo, pendTipo, pendQual,
+      assunto: clean(get(r, "assunto")),
+      resumo: clean(get(r, "resumo")),
+      emailCliente: clean(get(r, "emailCliente")),
+    };
+  });
+
+  // Avisos de colunas faltantes / qualidade
+  const notes = [];
+  const missing = Object.entries(REQUIRED_FOR).filter(([k]) => !COLMAP[k]).map(([k, why]) => `<strong>${esc(FIELDS[k][0])}</strong> (${esc(why)})`);
+  if (missing.length) notes.push(`Colunas não encontradas: ${missing.join(", ")}.`);
+  const noDate = ROWS.filter(r => !r.d).length;
+  if (noDate) notes.push(`<strong>${fmtN(noDate)}</strong> linha(s) sem data válida em Data_Email/Created: entram nos totais, mas não nas séries por dia nem no filtro de período.`);
+  if (!COLMAP.dataEmail && COLMAP.created) notes.push("Data_Email não encontrada: usando <strong>Created</strong> (data de criação do item no SharePoint).");
+  $("#notices").innerHTML = notes.map(n => `<div class="notice">${n}</div>`).join("");
+}
+
+// ---------- Filtros ----------
+function buildFilters() {
+  const host = $("#dimFilters");
+  host.innerHTML = "";
+  for (const dim of DIMS) {
+    if (!COLMAP[dim.key]) continue;
+    const counts = countBy(ROWS, r => r[dim.key]);
+    const opts = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
+    const lab = document.createElement("label");
+    lab.innerHTML = `${esc(dim.label)} <select data-dim="${dim.key}"><option value="">Todos</option>${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(v)} (${fmtN(n)})</option>`).join("")}</select>`;
+    host.appendChild(lab);
+  }
+  const dated = ROWS.filter(r => r.dk).map(r => r.dk).sort();
+  const f = $("#fFrom"), t = $("#fTo");
+  f.value = ""; t.value = "";
+  if (dated.length) { f.min = t.min = dated[0]; f.max = t.max = dated[dated.length - 1]; }
+  $$("#filters select, #filters input").forEach(el => el.onchange = () => { DETAIL_PAGE = 0; applyFilters(); });
+
+  // Indicadores para o ranking
+  const metric = $("#metric");
+  const opts = [["anyAlert", "% com algum alerta"]];
+  if (COLMAP.opCom || FLAGS.some(f => norm(f.col) === "alertacomunicacao")) opts.push(["opCom", "% com oportunidade de comunicação"]);
+  for (const fl of FLAGS) opts.push(["flag:" + fl.col, `% com alerta: ${fl.label}`]);
+  metric.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+}
+
+function applyFilters() {
+  const from = $("#fFrom").value, to = $("#fTo").value;
+  const sel = {};
+  $$("#dimFilters select").forEach(s => { if (s.value) sel[s.dataset.dim] = s.value; });
+  const useDate = from || to;
+  FILTERED = ROWS.filter(r => {
+    if (useDate) {
+      if (!r.dk) return false;
+      if (from && r.dk < from) return false;
+      if (to && r.dk > to) return false;
+    }
+    for (const k in sel) if (r[k] !== sel[k]) return false;
+    return true;
+  });
+  const active = Object.keys(sel).length + (from ? 1 : 0) + (to ? 1 : 0);
+  $("#activeCount").textContent = active ? `${active} filtro(s) ativo(s) · ${fmtN(FILTERED.length)} de ${fmtN(ROWS.length)} e-mails` : `${fmtN(ROWS.length)} e-mails`;
+  render();
+}
+
+// ---------- Agregações ----------
+function countBy(rows, fn) {
+  const m = new Map();
+  for (const r of rows) { const k = fn(r); m.set(k, (m.get(k) || 0) + 1); }
+  return m;
+}
+function rateBy(rows, keyFn, hitFn) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = keyFn(r);
+    let o = m.get(k); if (!o) { o = { n: 0, hit: 0 }; m.set(k, o); }
+    o.n++; if (hitFn(r)) o.hit++;
+  }
+  return m;
+}
+function metricFn() {
+  const v = $("#metric").value || "anyAlert";
+  if (v === "anyAlert") return { fn: r => r.anyAlert, label: "% com algum alerta" };
+  if (v === "opCom") return { fn: r => r.opCom, label: "% com oportunidade de comunicação" };
+  const col = v.slice(5);
+  const fl = FLAGS.find(f => f.col === col);
+  return { fn: r => !!r.flags[col], label: `% com alerta: ${fl ? fl.label : col}` };
+}
+
+// ---------- Tooltip ----------
+const tip = $("#tooltip");
+document.addEventListener("mousemove", e => {
+  const el = e.target.closest("[data-tip]");
+  if (!el) { tip.style.display = "none"; return; }
+  tip.innerHTML = el.dataset.tip;
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+});
+
+// ---------- Barras horizontais ----------
+// items: [{name, value, label, tip}]; scaleMax opcional; ref = linha de referência (mesma escala)
+function hbars(host, items, { max, ref, emptyMsg = "Sem dados para o filtro atual." } = {}) {
+  const el = typeof host === "string" ? $(host) : host;
+  if (!items.length) { el.innerHTML = `<div class="empty">${esc(emptyMsg)}</div>`; return; }
+  const m = max ?? (Math.max(...items.map(i => i.value), ref ?? 0) || 1);
+  el.innerHTML = `<div class="hbars">${items.map(it => {
+    const w = Math.max(0, Math.min(100, (it.value / m) * 100));
+    const refHtml = ref !== undefined ? `<span class="ref" style="left:${Math.min(100, (ref / m) * 100)}%"></span>` : "";
+    return `<div class="hbar" data-tip="${esc(it.tip)}"><span class="name" title="${esc(it.name)}">${esc(it.name)}</span><span class="track"><span class="fill" style="width:${w}%"></span>${refHtml}</span><span class="val">${esc(it.label)}</span></div>`;
+  }).join("")}</div>`;
+}
+function distBars(host, rows, key, { exclude = [], top = 12 } = {}) {
+  const total = rows.length;
+  const ex = new Set(exclude.map(norm));
+  let entries = [...countBy(rows, r => r[key]).entries()].filter(([k]) => !ex.has(norm(k)));
+  entries.sort((a, b) => b[1] - a[1]);
+  if (entries.length > top) {
+    const rest = entries.slice(top - 1);
+    entries = entries.slice(0, top - 1);
+    entries.push([`Outros (${rest.length})`, rest.reduce((s, e) => s + e[1], 0)]);
+  }
+  hbars(host, entries.map(([k, n]) => ({
+    name: k, value: n,
+    label: `${fmtN(n)} · ${fmtP(n / total)}`,
+    tip: `<b>${esc(k)}</b><br>${fmtN(n)} e-mails · ${fmtP(n / total)} do total filtrado`,
+  })));
+}
+function rateBars(host, rows, key, hitFn, { minVol = 1, top = 15, overall } = {}) {
+  const m = rateBy(rows, r => r[key], hitFn);
+  const ignore = new Set(["", "vazio", "naolocalizado", "naoidentificado", "indeterminado"]);
+  let entries = [...m.entries()].filter(([k, o]) => o.n >= minVol && !ignore.has(norm(k)));
+  const hidden = [...m.entries()].filter(([k, o]) => o.n < minVol && !ignore.has(norm(k))).length;
+  entries.sort((a, b) => (b[1].hit / b[1].n) - (a[1].hit / a[1].n) || b[1].n - a[1].n);
+  const shown = entries.slice(0, top);
+  hbars(host, shown.map(([k, o]) => ({
+    name: k, value: o.hit / o.n,
+    label: `${fmtP(o.hit / o.n)} · ${fmtN(o.n)}`,
+    tip: `<b>${esc(k)}</b><br>${fmtN(o.hit)} de ${fmtN(o.n)} e-mails (${fmtP(o.hit / o.n)})<br>Média geral: ${fmtP(overall)}`,
+  })), { max: Math.min(1, Math.max(overall, ...shown.map(([, o]) => o.hit / o.n)) * 1.08) || 1, ref: overall, emptyMsg: `Ninguém com pelo menos ${minVol} e-mails no filtro atual.` });
+  return { total: entries.length, shown: shown.length, hidden };
+}
+
+// ---------- Gráficos de linha (Chart.js) ----------
+function lineChart(id, labels, data, { percent = false, yLabel } = {}) {
+  const color = cssVar("--series-1"), grid = cssVar("--grid"), muted = cssVar("--muted"), ink = cssVar("--ink");
+  const cfg = {
+    type: "line",
+    data: { labels, datasets: [{ label: yLabel, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: labels.length > 60 ? 0 : 2.5, pointHoverRadius: 5, tension: 0.25, spanGaps: true }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => percent ? `${yLabel}: ${fmtP(c.parsed.y)}` : `${yLabel}: ${fmtN(c.parsed.y)}` } },
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: cssVar("--axis") }, ticks: { color: muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+        y: { beginAtZero: true, grid: { color: grid }, border: { display: false }, ticks: { color: muted, callback: v => percent ? fmtP(v) : fmtN(v) }, ...(percent ? { suggestedMax: 0.1 } : {}) },
+      },
+    },
+  };
+  if (charts[id]) charts[id].destroy();
+  Chart.defaults.color = ink;
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  charts[id] = new Chart($("#" + id), cfg);
+}
+
+// ---------- Render ----------
+function render() {
+  if (CURRENT_TAB === "geral") renderGeral();
+  if (CURRENT_TAB === "pessoas") renderPessoas();
+  if (CURRENT_TAB === "temas") renderTemas();
+  if (CURRENT_TAB === "detalhe") renderDetalhe();
+}
+
+function kpi(label, value, detail, dot) {
+  return `<div class="card kpi span-3"><div class="label">${dot ? `<span class="dot" style="background:${dot}"></span>` : ""}${esc(label)}</div><div class="value">${value}</div><div class="detail">${detail}</div></div>`;
+}
+
+function renderGeral() {
+  const rows = FILTERED, n = rows.length;
+  const alert = rows.filter(r => r.anyAlert).length;
+  const opc = rows.filter(r => r.opCom).length;
+  const pend = rows.filter(r => r.pend).length;
+  $("#kpis").innerHTML =
+    kpi("E-mails analisados", fmtN(n), n === ROWS.length ? "todos os registros" : `de ${fmtN(ROWS.length)} no arquivo`) +
+    kpi("Com algum alerta", fmtP(alert / n), `${fmtN(alert)} e-mails`, cssVar("--critical")) +
+    kpi("Oportunidade de comunicação", fmtP(opc / n), `${fmtN(opc)} e-mails com erro de escrita`) +
+    kpi("Pendentes de análise da IA", fmtP(pend / n), `${fmtN(pend)} e-mails · ver aba Temas e pendências`, cssVar("--warning"));
+
+  // série temporal
+  const dated = rows.filter(r => r.dk);
+  const keys = dated.map(r => r.dk).sort();
+  let spanDays = 0;
+  if (keys.length) spanDays = (new Date(keys[keys.length - 1]) - new Date(keys[0])) / 86400000;
+  const weekly = spanDays > 92;
+  const bucket = r => (weekly ? weekKey(r.d) : r.dk);
+  const m = rateBy(dated, bucket, r => r.anyAlert);
+  // preenche dias/semanas sem e-mail com zero, para a linha não "pular"
+  const labelsK = [];
+  if (keys.length) {
+    const start = new Date(weekly ? weekKey(new Date(keys[0] + "T00:00")) : keys[0] + "T00:00");
+    const end = new Date(keys[keys.length - 1] + "T00:00");
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + (weekly ? 7 : 1))) labelsK.push(dayKey(d));
+  }
+  const labels = labelsK.map(k => (weekly ? "sem. " : "") + fmtDay(k).slice(0, 5) + (weekly || spanDays > 300 ? "/" + k.slice(2, 4) : ""));
+  $("#volSub").textContent = weekly ? "por semana (início na segunda-feira) · a primeira e a última semana podem estar incompletas" : "por dia";
+  $("#rateSub").textContent = (weekly ? "por semana" : "por dia") + " · mesmo critério do card \"Com algum alerta\"";
+  lineChart("chVol", labels, labelsK.map(k => m.get(k)?.n || 0), { yLabel: "E-mails" });
+  lineChart("chRate", labels, labelsK.map(k => { const o = m.get(k); return o && o.n ? o.hit / o.n : null; }), { percent: true, yLabel: "% com alerta" });
+
+  if (COLMAP.alertaPrincipal) distBars("#barAlertaPrincipal", rows, "alertaPrincipal", { exclude: ["Nenhum", "Nenhuma", EMPTY] });
+  else $("#barAlertaPrincipal").innerHTML = `<div class="empty">Coluna Alerta_Principal não encontrada.</div>`;
+
+  const flagItems = FLAGS.map(f => {
+    const hit = rows.filter(r => r.flags[f.col]).length;
+    return { name: f.label, value: n ? hit / n : 0, label: `${fmtP(n ? hit / n : 0)} · ${fmtN(hit)}`, tip: `<b>${esc(f.col)}</b><br>${fmtN(hit)} de ${fmtN(n)} e-mails` };
+  }).sort((a, b) => b.value - a.value);
+  hbars("#barFlags", flagItems, { emptyMsg: "Nenhuma coluna Alerta_* com valores Sim/Não encontrada." });
+}
+
+function renderPessoas() {
+  const rows = FILTERED;
+  const { fn, label } = metricFn();
+  const overall = rows.length ? rows.filter(fn).length / rows.length : 0;
+  const minVol = Math.max(1, parseInt($("#minVol").value, 10) || 1);
+  const sub = (r, who) => `${label} · top ${r.shown} de ${r.total} ${who} com ≥ ${fmtN(minVol)} e-mails` + (r.hidden ? ` · ${r.hidden} abaixo do volume mínimo` : "");
+  if (COLMAP.supervisor) { const r = rateBars("#barSup", rows, "supervisor", fn, { minVol, overall }); $("#supSub").textContent = sub(r, "supervisores"); }
+  else { $("#barSup").innerHTML = `<div class="empty">Coluna Supervisor não encontrada.</div>`; $("#supSub").textContent = ""; }
+  if (COLMAP.emailOperador || COLMAP.operador) { const r = rateBars("#barOp", rows, "operador", fn, { minVol, overall }); $("#opSub").textContent = sub(r, "operadores"); }
+  else { $("#barOp").innerHTML = `<div class="empty">Coluna Email_Operador não encontrada.</div>`; $("#opSub").textContent = ""; }
+  $("#fornSub").textContent = label;
+  $("#modSub").textContent = label;
+  rateBars("#barForn", rows, "fornecedor", fn, { minVol: 1, overall });
+  rateBars("#barMod", rows, "modelo", fn, { minVol: 1, overall });
+  if (COLMAP.opCom) distBars("#barOpCom", rows, "opComV", { exclude: ["Nenhuma", "Nenhum", EMPTY] });
+  else $("#barOpCom").innerHTML = `<div class="empty">Coluna Oportunidade_Comunicacao não encontrada.</div>`;
+}
+
+function renderTemas() {
+  const rows = FILTERED, n = rows.length;
+  distBars("#barTema", rows, "tema");
+  distBars("#barMotivo", rows, "motivo", { top: 15 });
+  distBars("#barAut", rows, "statusAut");
+  distBars("#barRes", rows, "statusRes");
+  distBars("#barTipo", rows, "tipoResp");
+  const pend = rows.filter(r => r.pend).length;
+  $("#pendSub").textContent = `${fmtN(pend)} e-mails (${fmtP(n ? pend / n : 0)}) com pelo menos um campo ainda não analisado pela IA. Um e-mail pode aparecer em mais de uma linha.`;
+  const items = [
+    ["Motivo_Contato = \"Análise pendente\"", rows.filter(r => r.pendMotivo).length],
+    ["Tipo_Resposta = \"Pendente\"", rows.filter(r => r.pendTipo).length],
+    ["Oportunidade_Qualidade = \"Aguardando análise\"", rows.filter(r => r.pendQual).length],
+  ].map(([k, v]) => ({ name: k, value: v, label: `${fmtN(v)} · ${fmtP(n ? v / n : 0)}`, tip: `<b>${esc(k)}</b><br>${fmtN(v)} e-mails` }));
+  hbars("#barPend", items);
+}
+
+const DETAIL_COLS = [
+  ["Data", r => (r.d ? fmtDay(r.dk) : "–"), "num"],
+  ["Operador", r => r.operador, "clip"],
+  ["Supervisor", r => r.supervisor, "clip"],
+  ["Fornecedor", r => r.fornecedor, ""],
+  ["Tema", r => r.tema, ""],
+  ["Alerta principal", r => r.alertaPrincipal, "pill"],
+  ["Oportunidade comunicação", r => r.opComV, ""],
+  ["Assunto", r => r.assunto, "clip"],
+  ["Motivo detalhado", r => r.motivoDet, "long"],
+  ["Resumo IA", r => r.resumo, "long"],
+];
+function detailRows() {
+  const q = norm($("#q").value);
+  const only = $("#onlyAlert").checked;
+  return FILTERED.filter(r => {
+    if (only && !r.anyAlert) return false;
+    if (!q) return true;
+    if (r._s === undefined) r._s = norm([r.assunto, r.resumo, r.operador, r.supervisor, r.emailCliente, r.motivoDet, r.tema].join(" "));
+    return r._s.includes(q);
+  }).sort((a, b) => (b.d ? b.d.getTime() : 0) - (a.d ? a.d.getTime() : 0));
+}
+function renderDetalhe() {
+  const rows = detailRows();
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  DETAIL_PAGE = Math.min(DETAIL_PAGE, pages - 1);
+  const slice = rows.slice(DETAIL_PAGE * PAGE_SIZE, (DETAIL_PAGE + 1) * PAGE_SIZE);
+  const head = `<thead><tr>${DETAIL_COLS.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead>`;
+  const body = slice.length ? slice.map(r => `<tr>${DETAIL_COLS.map(([, fn, cls]) => {
+    const v = fn(r);
+    if (cls === "pill") return `<td><span class="pill${isNone(v) ? "" : " alert"}">${esc(v)}</span></td>`;
+    return `<td class="${cls}"${cls === "clip" ? ` title="${esc(v)}"` : ""}>${esc(v)}</td>`;
+  }).join("")}</tr>`).join("") : `<tr><td colspan="${DETAIL_COLS.length}" class="empty">Nenhum e-mail para o filtro/busca atual.</td></tr>`;
+  $("#tbl").innerHTML = head + `<tbody>${body}</tbody>`;
+  $("#pageInfo").textContent = `Página ${DETAIL_PAGE + 1} de ${pages} · ${fmtN(rows.length)} e-mails`;
+  $("#prev").disabled = DETAIL_PAGE === 0;
+  $("#next").disabled = DETAIL_PAGE >= pages - 1;
+}
+function exportCsv() {
+  const rows = detailRows();
+  const cell = v => { const s = String(v ?? ""); return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const lines = [DETAIL_COLS.map(c => c[0]).join(";"), ...rows.map(r => DETAIL_COLS.map(([, fn]) => cell(fn(r))).join(";"))];
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `observatorio_filtrado_${dayKey(new Date())}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- Eventos ----------
+$$(".tab").forEach(t => t.addEventListener("click", () => {
+  CURRENT_TAB = t.dataset.tab;
+  $$(".tab").forEach(x => x.setAttribute("aria-selected", String(x === t)));
+  $$(".page").forEach(p => p.hidden = p.dataset.page !== CURRENT_TAB);
+  render();
+}));
+$("#btnReset").onclick = () => {
+  $("#fFrom").value = ""; $("#fTo").value = "";
+  $$("#dimFilters select").forEach(s => s.value = "");
+  DETAIL_PAGE = 0; applyFilters();
+};
+$("#metric").onchange = renderPessoas;
+$("#minVol").oninput = renderPessoas;
+let qTimer;
+$("#q").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { DETAIL_PAGE = 0; renderDetalhe(); }, 200); };
+$("#onlyAlert").onchange = () => { DETAIL_PAGE = 0; renderDetalhe(); };
+$("#prev").onclick = () => { DETAIL_PAGE--; renderDetalhe(); };
+$("#next").onclick = () => { DETAIL_PAGE++; renderDetalhe(); };
+$("#btnCsv").onclick = exportCsv;
+$("#btnPick").onclick = () => $("#file").click();
+$("#btnOther").onclick = () => { $("#file").value = ""; $("#file").click(); };
+$("#file").onchange = e => { const f = e.target.files[0]; if (f) handleFile(f); };
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+$("#btnTheme").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("obs-theme", root.dataset.theme); } catch (e) {}
+  if (ROWS.length) render();
+};
+try { const t = localStorage.getItem("obs-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+// para testes automatizados
+window.__obs = { get rows() { return ROWS; }, get filtered() { return FILTERED; }, get colmap() { return COLMAP; }, get flags() { return FLAGS; } };
+</script>
+</body>
+</html>

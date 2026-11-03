@@ -1,0 +1,15 @@
+{
+  "name": "observatorio-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Painel offline (HTML único) para a planilha Observatório Whisper Mail",
+  "scripts": {
+    "build": "node build.mjs",
+    "gen-sample": "node test/gen-sample.mjs",
+    "test": "node build.mjs && node test/gen-sample.mjs && node test/e2e.mjs"
+  },
+  "devDependencies": {
+    "chart.js": "4.4.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  }
+}
