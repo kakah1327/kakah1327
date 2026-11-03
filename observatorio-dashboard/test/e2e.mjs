@@ -108,6 +108,40 @@ const overflow = await mobile.evaluate(() => document.documentElement.scrollWidt
 check("sem rolagem horizontal no celular", !overflow);
 await mobile.screenshot({ path: here("./out/mobile.png"), fullPage: false });
 await mobile.close();
+
+// Painel gerado pelo atualizar_painel.py (dados embutidos), a partir de xlsx e de csv
+const { execFileSync } = await import("node:child_process");
+for (const src of ["sample.xlsx", "sample.csv"]) {
+  const out = here(`./out/painel-${src}.html`);
+  const log = execFileSync("python3", ["-I", here("../dist/atualizar_painel.py"), "--planilha", here("./" + src), "--saida", out, "--nao-abrir"], { encoding: "utf8" });
+  console.log(`\n== painel gerado de ${src}: ${log.trim().split("\n").find(l => l.startsWith("OK"))}`);
+  const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  pg.on("pageerror", e => errors.push(`[painel ${src}] pageerror: ${e.message}`));
+  pg.on("console", m => { if (m.type() === "error") errors.push(`[painel ${src}] console: ${m.text()}`); });
+  pg.on("request", r => { if (!/^(file|blob|data):/.test(r.url())) errors.push(`[painel ${src}] rede: ${r.url()}`); });
+  const t0 = Date.now();
+  await pg.goto("file://" + out);
+  await pg.waitForSelector("#app:not([hidden])", { timeout: 60000 });
+  console.log(`   aberto já com dados em ${Date.now() - t0} ms`);
+  const st = await pg.evaluate(() => ({ rows: __obs.rows.length, any: __obs.rows.filter(r => r.anyAlert).length, opCom: __obs.rows.filter(r => r.opCom).length, pend: __obs.rows.filter(r => r.pend).length, noDate: __obs.rows.filter(r => !r.d).length, meta: document.querySelector("#fileMeta").textContent }));
+  check(`[painel ${src}] total`, st.rows === truth.n, `${st.rows}`);
+  check(`[painel ${src}] com alerta`, st.any === truth.anyAlert, `${st.any} vs ${truth.anyAlert}`);
+  check(`[painel ${src}] oportunidade comunicação`, st.opCom === truth.opCom, `${st.opCom}`);
+  check(`[painel ${src}] pendentes`, st.pend === truth.pend, `${st.pend}`);
+  check(`[painel ${src}] datas válidas`, st.noDate === 0, String(st.noDate));
+  check(`[painel ${src}] mostra data de atualização`, /atualizado em \d{2}\/\d{2}\/\d{4}/.test(st.meta), st.meta);
+  await pg.selectOption('select[data-dim="fornecedor"]', "Atento");
+  check(`[painel ${src}] filtro funciona`, (await pg.evaluate(() => __obs.filtered.length)) === truth.byForn.Atento);
+  if (src === "sample.xlsx") {
+    await pg.click("#btnReset");
+    await pg.screenshot({ path: here("./out/painel-geral.png"), fullPage: true });
+    await pg.click('.tab[data-tab="pessoas"]'); await pg.waitForTimeout(100);
+    await pg.screenshot({ path: here("./out/painel-pessoas.png"), fullPage: true });
+    await pg.emulateMedia({ colorScheme: "dark" }); await pg.click('.tab[data-tab="geral"]'); await pg.waitForTimeout(100);
+    await pg.screenshot({ path: here("./out/painel-dark.png"), fullPage: false });
+  }
+  await pg.close();
+}
 await browser.close();
 
 check("sem erros de console/rede", errors.length === 0, errors.slice(0, 5).join(" | "));

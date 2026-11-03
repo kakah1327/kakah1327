@@ -1,14 +1,39 @@
 # Observatório Whisper Mail — painel
 
-Painel em **um único arquivo HTML** para a planilha do Observatório (exportação da lista do SharePoint).
+Painel em HTML, no padrão visual Vivo, para a planilha do Observatório (exportação da lista do SharePoint).
 
 ## Como usar
 
-1. Baixe `dist/observatorio.html`.
-2. Abra no navegador (Edge ou Chrome), com dois cliques. Não precisa de internet nem de servidor.
-3. Arraste o `.xlsx` (ou `.csv`) do Observatório para a tela, ou clique em **Escolher arquivo**.
+### Automático (recomendado)
 
-O arquivo é lido **só no navegador**: nenhum dado sai do computador. O teste automatizado confirma que a página não faz nenhuma requisição de rede.
+A pasta `dist/` é o pacote que vai para o seu computador:
+
+| Arquivo | Para que serve |
+|---|---|
+| `atualizar.bat` | **Dois cliques**: lê a planilha e abre o painel atualizado |
+| `config.ini` | Onde está a planilha (arquivo ou pasta) |
+| `atualizar_painel.py` | O script chamado pelo `.bat` |
+| `observatorio.html` | Modelo do painel; também funciona sozinho, arrastando a planilha |
+
+1. Instale a dependência uma única vez: `pip install openpyxl`.
+2. Em `config.ini`, aponte `planilha` para o arquivo exportado ou para a pasta onde ele cai. O padrão é `%USERPROFILE%\Downloads`. Quando é uma pasta, o script usa o `.xlsx`/`.csv` **mais recente** com "observat" no nome.
+3. Dê dois cliques em `atualizar.bat`. Ele gera `painel_observatorio.html` e abre no navegador, já com os dados.
+
+**Atualizar sozinho todo dia** (Agendador de Tarefas do Windows, sem precisar de admin):
+
+```bat
+schtasks /create /tn "Painel Observatorio" /sc daily /st 08:40 /tr "\"C:\caminho\da\pasta\atualizar.bat\" --nao-abrir"
+```
+
+Para apagar o agendamento: `schtasks /delete /tn "Painel Observatorio" /f`.
+
+### Manual
+
+Abra `observatorio.html` e arraste o `.xlsx`/`.csv`. Nada sai do computador.
+
+### Cuidado com o `painel_observatorio.html`
+
+O painel gerado **leva os dados dentro do arquivo**: e-mails de clientes e de operadores, assuntos e resumos. Trate esse arquivo como a própria planilha e não mande por e-mail para fora da área. O script copia só as colunas que o painel usa. O corpo do e-mail, por exemplo, não vai.
 
 ## O que o painel mostra
 

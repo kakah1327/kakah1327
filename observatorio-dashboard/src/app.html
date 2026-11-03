@@ -5,80 +5,93 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Observatório Whisper Mail</title>
 <style>
+/* Paleta Vivo (Brand Factory): Púrpura #660099 · Roxo-escuro #380054 · Lilás #BD4AFF
+   Rosa Vivo #EB3C7D · Laranja #FF9900 · Laranja-claro #FFB84C · Verde-limão #82D400 */
 :root {
   color-scheme: light;
-  --page: #f9f9f7;
-  --surface: #fcfcfb;
-  --surface-2: #f2f1ee;
-  --ink: #0b0b0b;
-  --ink-2: #52514e;
-  --muted: #898781;
-  --grid: #e1e0d9;
-  --axis: #c3c2b7;
-  --border: rgba(11,11,11,0.10);
-  --series-1: #2a78d6;
-  --series-1-soft: #cde2fb;
+  --page: #f6f3f9;
+  --surface: #ffffff;
+  --surface-2: #f1ebf6;
+  --ink: #1d0b28;
+  --ink-2: #4f4459;
+  --muted: #7d7387;
+  --grid: #e7e0ee;
+  --axis: #cbbfd6;
+  --border: rgba(56,0,84,0.12);
+  --series-1: #660099;
   --accent: #660099;
-  --critical: #d03b3b;
-  --warning: #fab219;
-  --good: #0ca30c;
-  --focus: #2a78d6;
+  --band: #660099;
+  --band-ink: #ffffff;
+  --band-ink-2: #e9d6f7;
+  --critical: #eb3c7d;
+  --warning: #ff9900;
+  --focus: #bd4aff;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --page: #0d0d0d;
-    --surface: #1a1a19;
-    --surface-2: #232321;
-    --ink: #f0efec;
-    --ink-2: #c3c2b7;
-    --muted: #898781;
-    --grid: #2c2c2a;
-    --axis: #383835;
+    --page: #14001f;
+    --surface: #1f0a2d;
+    --surface-2: #2b1340;
+    --ink: #f4eefa;
+    --ink-2: #cdbfdc;
+    --muted: #9a8bab;
+    --grid: #33204a;
+    --axis: #4a3564;
     --border: rgba(255,255,255,0.10);
-    --series-1: #3987e5;
-    --series-1-soft: #184f95;
-    --accent: #c77dff;
+    --series-1: #bd4aff;
+    --accent: #bd4aff;
+    --band: #380054;
+    --band-ink: #ffffff;
+    --band-ink-2: #d9b8f2;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0d0d0d;
-  --surface: #1a1a19;
-  --surface-2: #232321;
-  --ink: #f0efec;
-  --ink-2: #c3c2b7;
-  --muted: #898781;
-  --grid: #2c2c2a;
-  --axis: #383835;
+  --page: #14001f;
+  --surface: #1f0a2d;
+  --surface-2: #2b1340;
+  --ink: #f4eefa;
+  --ink-2: #cdbfdc;
+  --muted: #9a8bab;
+  --grid: #33204a;
+  --axis: #4a3564;
   --border: rgba(255,255,255,0.10);
-  --series-1: #3987e5;
-  --series-1-soft: #184f95;
-  --accent: #c77dff;
+  --series-1: #bd4aff;
+  --accent: #bd4aff;
+  --band: #380054;
+  --band-ink: #ffffff;
+  --band-ink-2: #d9b8f2;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
   background: var(--page);
   color: var(--ink);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 14px/1.45 "Vivo Type", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 button, input, select { font: inherit; color: inherit; }
 .wrap { max-width: 1320px; margin: 0 auto; padding: 0 16px 48px; }
+.band { background: var(--band); color: var(--band-ink); }
 header.top {
-  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 20px 0 12px;
+  display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap;
+  max-width: 1320px; margin: 0 auto; padding: 18px 16px;
 }
-header.top h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
-header.top h1 span { color: var(--accent); }
-header.top .meta { color: var(--ink-2); font-size: 13px; }
+header.top h1 { font-size: 22px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+header.top h1 span { font-weight: 400; }
+header.top .meta { color: var(--band-ink-2); font-size: 13px; }
 header.top .spacer { flex: 1; }
+header.top .btn { background: transparent; color: var(--band-ink); border-color: rgba(255,255,255,0.45); }
+header.top .btn:hover { background: rgba(255,255,255,0.14); }
+.wrap { padding-top: 4px; }
 .btn {
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
   padding: 7px 12px; cursor: pointer;
 }
 .btn:hover { background: var(--surface-2); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn { border-radius: 999px; }
+.btn.primary { background: #660099; border-color: #660099; color: #fff; font-weight: 600; padding: 9px 20px; }
+.btn.primary:hover { background: #380054; }
 .btn:focus-visible, input:focus-visible, select:focus-visible, .tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Drop zone */
@@ -181,7 +194,7 @@ td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-spa
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="band">
   <header class="top">
     <h1>Observatório <span>Whisper Mail</span></h1>
     <div class="meta" id="fileMeta"></div>
@@ -189,6 +202,8 @@ td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-spa
     <button class="btn" id="btnTheme" type="button" title="Alternar tema claro/escuro">◐ Tema</button>
     <button class="btn" id="btnOther" type="button" hidden>Carregar outro arquivo</button>
   </header>
+</div>
+<div class="wrap">
 
   <section id="loader">
     <div class="drop" id="drop">
@@ -277,6 +292,8 @@ td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-spa
 </div>
 <div id="tooltip" role="tooltip"></div>
 
+<!-- Dados embutidos pelo atualizar_painel.py (vazio = modo "carregar arquivo") -->
+<script id="obs-data" type="application/json">/*__DATA__*/</script>
 <script>/*__XLSX__*/</script>
 <script>/*__CHARTJS__*/</script>
 <script>
@@ -447,18 +464,42 @@ async function handleFile(file) {
     await new Promise(r => setTimeout(r, 30));
     const raw = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: null, raw: true });
     if (!raw.length) throw new Error("A aba está vazia.");
-    prepare(raw);
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    $("#fileMeta").textContent = `${file.name} · aba "${sheetName}" · ${fmtN(ROWS.length)} linhas · lido em ${secs}s`;
-    $("#loader").hidden = true;
-    $("#app").hidden = false;
-    $("#btnOther").hidden = false;
+    showData(raw, n => `${file.name} · aba "${sheetName}" · ${fmtN(n)} linhas · lido em ${secs}s`);
     status.textContent = "";
-    buildFilters();
-    applyFilters();
   } catch (err) {
     console.error(err);
     status.textContent = "Não foi possível ler o arquivo: " + (err && err.message ? err.message : err);
+  }
+}
+
+function showData(raw, metaFn) {
+  prepare(raw);
+  $("#fileMeta").textContent = metaFn(ROWS.length);
+  $("#loader").hidden = true;
+  $("#app").hidden = false;
+  $("#btnOther").hidden = false;
+  buildFilters();
+  applyFilters();
+}
+
+// Dados gerados pelo atualizar_painel.py: {meta, columns, rows: [[...], ...]}
+function loadEmbedded() {
+  const el = document.getElementById("obs-data");
+  const txt = el ? el.textContent.trim() : "";
+  if (!txt.startsWith("{")) return false;
+  try {
+    const data = JSON.parse(txt);
+    const cols = data.columns;
+    const raw = data.rows.map(r => { const o = {}; for (let i = 0; i < cols.length; i++) o[cols[i]] = r[i]; return o; });
+    if (!raw.length) return false;
+    const m = data.meta || {};
+    showData(raw, n => `${m.source || "planilha"}${m.sheet ? ` · aba "${m.sheet}"` : ""} · ${fmtN(n)} linhas · atualizado em ${m.generated || "?"}`);
+    return true;
+  } catch (err) {
+    console.error(err);
+    $("#loading").textContent = "Os dados embutidos estão corrompidos. Rode o atualizar.bat de novo ou carregue a planilha manualmente.";
+    return false;
   }
 }
 
@@ -865,6 +906,7 @@ $("#btnTheme").onclick = () => {
   if (ROWS.length) render();
 };
 try { const t = localStorage.getItem("obs-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+loadEmbedded();
 // para testes automatizados
 window.__obs = { get rows() { return ROWS; }, get filtered() { return FILTERED; }, get colmap() { return COLMAP; }, get flags() { return FLAGS; } };
 </script>
