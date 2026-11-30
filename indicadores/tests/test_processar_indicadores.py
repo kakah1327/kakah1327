@@ -76,14 +76,14 @@ def criar_colab(caminho: Path):
 def criar_metas(caminho: Path):
     wb = Workbook()
     ws = wb.active
-    ws.append(["Visão", "Indicador", "Unidade", "Direção", datetime(2026, 10, 1), "nov/2026",
+    ws.append(["Visão", "Indicador", "Unidade", "Direção", datetime(2026, 10, 1), "Meta nov/26",
                "Meta padrão"])
     for l in [
         ["TOP", "NPS", "%", "Maior é melhor", 0.70, 0.75, 0.5],
         ["TOP", "TMA", "seg", "Menor é melhor", 360, None, 360],     # mês vazio -> padrão
         ["TOP", "Aderência", None, "Maior é melhor", 0.9, 0.9, None],  # "% Aderência" na exportação
         ["CHAT B2B", "FCR", "%", "Maior é melhor", 60, 60, None],    # visão = nome do grupo
-        ["Fidelizar Fixa", "NPS", "%", "Maior é melhor", 0.8, 0.8, None],
+        ["Fidelizar Fixa - Eficiência", "NPS", "% (ex.: 8,3%)", "maior", 0.8, 0.8, None],
         ["Fidelizar Móvel", "NPS", "%", "Maior é melhor", 0.8, 0.8, None],
         ["Fidelizar Móvel", "Rechamada", "%", "Menor é melhor", 0.1, 0.1, None],
         ["Suporte GN", "FCR", "%", "Maior é melhor", 0.7, 0.7, None],
@@ -176,6 +176,7 @@ def test_execucao_completa(ambiente):
     assert resumo.loc["Ana Silva", "VISAO_META"] == "TOP"
     assert resumo.loc["Carla Dias", "VISAO_META"] == "CHAT B2B"
     assert resumo.loc["Éva Rocha", "VISAO_META"] == "Fidelizar Móvel"  # nome completo
+    assert resumo.loc["Diego Lima", "VISAO_META"] == "Fidelizar Fixa - Eficiência"
 
     chaves = pa["CHAVE_DISPARO"]
     assert chaves.is_unique and chaves.str.fullmatch(r"[0-9a-f]{64}").all()
@@ -260,6 +261,13 @@ def test_de_para_indicadores():
     assert pi.norm_indicador("% Pausa") == "PAUSA"
     assert pi.norm_indicador("Aderência (%)") == "ADERENCIA"
     assert pi.norm_indicador("TMA") == "TMA"
+    assert pi.norm_indicador("Percentual ABS") == "ABS"
+    assert pi.norm_indicador("percentual tempo logado") == "TEMPO LOGADO"
+    assert pi.norm_indicador("TMT em segundos") == "TMT"
+    assert pi.nome_indica_pct("Percentual Aderência")
+    assert pi.norm("Suporte GN – Eficiência") == pi.norm("Suporte GN - Eficiência")
+    assert pi.competencia_de("Meta nov/26") == (2026, 11)
+    assert pi.competencia_de("Meta padrão") is None
 
 
 def test_formatacao():

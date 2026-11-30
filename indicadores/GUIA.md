@@ -1,4 +1,4 @@
-# Disparo de Indicadores – guia completo (v4.1.0)
+# Disparo de Indicadores – guia completo (v4.2.0)
 
 Este guia substitui o fluxo antigo "IND - Disparo de Indicadores". Ele tem 4 peças:
 
@@ -96,14 +96,19 @@ acento e maiúscula). Se o metas usar o próprio nome do grupo como visão, ele 
 sozinho. Grupo cuja visão não for achada fica bloqueado com `GRUPO_SEM_VISAO_DE_META`, e a aba
 Auditoria lista todas as visões que existem no metas.xlsx para você copiar o nome certo.
 
-| Grupo | Visão configurada hoje (trocar pelo nome completo do metas.xlsx) |
+| Grupo | Visão no metas.xlsx |
 |---|---|
-| ATENDIMENTO SUPORTE GN CS TOP B2B | Suporte GN |
-| FIDELIZACAO TOP FIXA B2B | Fidelizar Fixa |
-| FIDELIZACAO TOP MOVEL B2B | Fidelizar Móvel |
-| MINHAS SOLICITACOES B2B | Minhas Solicitações (bloqueado) |
-| TOP CLASS B2B e TOP CONVERGENTE B2B | TOP |
-| CHAT B2B | Chat |
+| ATENDIMENTO SUPORTE GN CS TOP B2B | Suporte GN – Eficiência |
+| FIDELIZACAO TOP FIXA B2B | Fidelizar Fixa – Eficiência |
+| FIDELIZACAO TOP MOVEL B2B | Fidelizar Móvel – Eficiência |
+| MINHAS SOLICITACOES B2B | Minhas Solicitações – Resultado (bloqueado) |
+| TOP CLASS B2B e TOP CONVERGENTE B2B | **a confirmar** (configurado como "TOP – Eficiência" ou "TOP") |
+| CHAT B2B | Chat B2B – Eficiência |
+
+Travessão (–) e hífen (-) são tratados como iguais. Cabeçalhos de meta no formato
+`Meta nov/26` são reconhecidos. Colunas da exportação como `Percentual ABS`, `% Aderência`
+e `TMT em segundos` casam com `ABS`, `Aderência` e `TMT`. Se o e-mail do supervisor for o
+do próprio operador, o supervisor não é notificado (`SUPERVISOR_E_O_PROPRIO_OPERADOR`).
 
 ### 1.7 Conferência antes de disparar
 1. Leia o `log_ultima_geracao.txt`: competência, elegíveis e classificações.

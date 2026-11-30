@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-processar_indicadores.py - v4.1.0
+processar_indicadores.py - v4.2.0
 
 Prepara a base de disparo individual de indicadores. NÃO envia nada:
 o envio é feito depois pelo Power Automate, lendo a tabela `tblDisparos`
@@ -59,7 +59,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSAO = "4.1.0"
+VERSAO = "4.2.0"
 
 # ---------------------------------------------------------------------------
 # CONFIGURAÇÃO
@@ -83,13 +83,14 @@ QTD_PILOTO = 5
 # Se o metas.xlsx usar o próprio nome do grupo como visão, ele é reconhecido automaticamente.
 # A comparação é exata: "TOP" não casa com "TOP CLASS B2B" por acidente.
 MAPA_GRUPO_VISAO = {
-    "ATENDIMENTO SUPORTE GN CS TOP B2B": ["SUPORTE GN"],
-    "FIDELIZACAO TOP FIXA B2B": ["FIDELIZAR FIXA"],
-    "FIDELIZACAO TOP MOVEL B2B": ["FIDELIZAR MOVEL"],
-    "MINHAS SOLICITACOES B2B": ["MINHAS SOLICITACOES"],
-    "TOP CLASS B2B": ["TOP"],
-    "TOP CONVERGENTE B2B": ["TOP"],
-    "CHAT B2B": ["CHAT"],
+    "ATENDIMENTO SUPORTE GN CS TOP B2B": ["Suporte GN – Eficiência", "Suporte GN"],
+    "FIDELIZACAO TOP FIXA B2B": ["Fidelizar Fixa – Eficiência", "Fidelizar Fixa"],
+    "FIDELIZACAO TOP MOVEL B2B": ["Fidelizar Móvel – Eficiência", "Fidelizar Móvel"],
+    "MINHAS SOLICITACOES B2B": ["Minhas Solicitações – Resultado", "Minhas Solicitações"],
+    # CONFIRMAR o nome completo da visão TOP no metas.xlsx:
+    "TOP CLASS B2B": ["TOP – Eficiência", "TOP"],
+    "TOP CONVERGENTE B2B": ["TOP – Eficiência", "TOP"],
+    "CHAT B2B": ["Chat B2B – Eficiência", "Chat"],
 }
 
 # Grupos que continuam fora do disparo (são processados só para auditoria).
@@ -105,6 +106,7 @@ GRUPOS_BLOQUEADOS = {
 DE_PARA_INDICADORES = {
     "% ADERENCIA": "ADERENCIA",
     "% PAUSA": "PAUSA",
+    "TMT EM SEGUNDOS": "TMT",
 }
 
 # Nomes aceitos para cada coluna (comparação sem acento, espaço ou pontuação).
@@ -189,6 +191,7 @@ def norm(v) -> str:
         return ""
     s = unicodedata.normalize("NFKD", str(v))
     s = "".join(c for c in s if not unicodedata.combining(c))
+    s = re.sub(r"[\u2012\u2013\u2014\u2015\u2212]", "-", s)  # travessões viram "-"
     return re.sub(r"\s+", " ", s).strip().upper()
 
 
@@ -211,7 +214,14 @@ def norm_indicador(v) -> str:
 def _limpar_ind(v) -> str:
     s = norm(v).replace("%", " ")
     s = re.sub(r"[()\[\]_\-]", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"^(PERCENTUAL|PERC|PCT)( DE)? ", "", s)   # "Percentual ABS" -> "ABS"
+    return s
+
+
+def nome_indica_pct(nome) -> bool:
+    n = norm(nome)
+    return "%" in str(nome or "") or bool(re.match(r"^(PERCENTUAL|PERC|PCT)\b", n))
 
 
 def texto(v) -> str:
@@ -255,6 +265,7 @@ def competencia_de(v):
             return (d.year, d.month)
         return None
     s = str(v).strip().lower()
+    s = re.sub(r"^meta\s*[-:]?\s*", "", s)  # cabeçalho "Meta nov/26"
     m = re.match(r"^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?(?:[ t].*)?$", s)
     if m:
         ano, mes = int(m[1]), int(m[2])
@@ -342,7 +353,7 @@ def tipo_unidade(unidade, eh_tempo: bool, nome_indicador="") -> str:
         return "PCT"
     if eh_tempo or n in ("SEG", "SEGUNDOS", "S", "TEMPO", "HH:MM:SS"):
         return "TEMPO"
-    if not n and "%" in str(nome_indicador or ""):
+    if not n and nome_indica_pct(nome_indicador):
         return "PCT"  # unidade vazia, mas o nome é "% Aderência"
     return "NUM"
 
@@ -1007,7 +1018,7 @@ def processar(args) -> dict:
             meta, origem_meta = buscar_meta(metas, visao, col, comp) if visao else (None, "")
             tipo = meta.tipo if meta else tipo_unidade(None, res_tempo, col)
             meta_valor = meta.valor if meta else None
-            if meta and tipo == "NUM" and "%" in str(col):
+            if meta and tipo == "NUM" and nome_indica_pct(col):
                 # Metas sem unidade, mas a coluna da exportação é "% ...": é percentual.
                 tipo = "PCT"
                 meta_valor, _ = ajustar_pct(meta_valor)
@@ -1054,6 +1065,9 @@ def processar(args) -> dict:
             classificacao = "ATENCAO"
 
         notificar = "SIM" if (v["SUPERVISOR"] and v["EMAIL_SUPERVISOR"]) else "NAO"
+        if notificar == "SIM" and v["EMAIL_SUPERVISOR"] == v["EMAIL"]:
+            notificar = "NAO"
+            v["ORIGEM_EMAIL_SUPERVISOR"] = "SUPERVISOR_E_O_PROPRIO_OPERADOR"
         if v["VINCULO"] == "OK" and notificar == "NAO":
             tipo_sup = (v["ORIGEM_EMAIL_SUPERVISOR"] if v["SUPERVISOR"]
                         else "SEM_SUPERVISOR_CADASTRADO")
