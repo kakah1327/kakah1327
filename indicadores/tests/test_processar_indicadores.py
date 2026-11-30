@@ -21,23 +21,26 @@ def criar_exportacao(caminho: Path):
     ws.title = "Painel"
     ws.append(["Relatório de indicadores"])  # título antes do cabeçalho
     ws.append([])
-    ws.append(["Mês", "Grupo", "Operador", "Supervisor", "NPS", "TMA", "FCR", "Rechamada"])
+    ws.append(["Mês", "Grupo", "Operador", "Supervisor", "NPS", "TMA", "FCR", "Rechamada",
+               "% Aderência"])
     linhas = [
-        ["nov/2026", "TOP CLASS B2B", "Ana Silva", "x", 0.80, dtime(0, 5, 0), None, None],
-        ["out/2026", "TOP CLASS B2B", "Ana Silva", "x", 0.10, dtime(0, 9, 0), None, None],
-        ["nov/2026", "TOP CONVERGENTE B2B", "Bruno Souza", "x", 0.70, "00:04:00", None, None],
-        ["nov/2026", "CHAT B2B", "Carla Dias", "x", None, None, 0.50, None],
-        ["nov/2026", "FIDELIZACAO TOP FIXA B2B", "Diego Lima", "x", 0.80, None, None, None],
-        ["nov/2026", "FIDELIZACAO TOP MOVEL B2B", "Éva  Rocha", "x", "85%", None, None, 0.20],
+        ["nov/2026", "TOP CLASS B2B", "Ana Silva", "x", 0.80, dtime(0, 5, 0), None, None, 0.95],
+        ["out/2026", "TOP CLASS B2B", "Ana Silva", "x", 0.10, dtime(0, 9, 0), None, None, 0.1],
+        ["nov/2026", "TOP CONVERGENTE B2B", "Bruno Souza", "x", 0.70, "00:04:00", None, None,
+         None],
+        ["nov/2026", "CHAT B2B", "Carla Dias", "x", None, None, 0.50, None, None],
+        ["nov/2026", "FIDELIZACAO TOP FIXA B2B", "Diego Lima", "x", 0.80, None, None, None, None],
+        ["nov/2026", "FIDELIZACAO TOP MOVEL B2B", "Éva  Rocha", "x", "85%", None, None, 0.20,
+         None],
         ["nov/2026", "ATENDIMENTO SUPORTE GN CS TOP B2B", "Fabio Nunes", "x", None, None,
-         0.60, 0.15],
-        ["nov/2026", "CHAT B2B", "Gabi Melo", "x", None, None, 0.90, None],
-        ["nov/2026", "TOP CLASS B2B", "Hugo Alves", "x", 0.90, None, None, None],
-        ["nov/2026", "CHAT B2B", "Iris Costa", "x", None, None, 0.90, None],
-        ["nov/2026", "MINHAS SOLICITACOES B2B", "Joao Pires", "x", 0.90, None, None, None],
-        ["nov/2026", "CHAT B2B", "Kleber Ramos", "x", None, None, 0.90, None],
-        ["nov/2026", "CHAT B2B", "Lia Torres", "x", None, None, 0.90, None],
-        ["nov/2026", "", "Total", "", 0.8, None, 0.7, 0.1],
+         0.60, 0.15, None],
+        ["nov/2026", "CHAT B2B", "Gabi Melo", "x", None, None, 0.90, None, None],
+        ["nov/2026", "TOP CLASS B2B", "Hugo Alves", "x", 0.90, None, None, None, None],
+        ["nov/2026", "CHAT B2B", "Iris Costa", "x", None, None, 0.90, None, None],
+        ["nov/2026", "MINHAS SOLICITACOES B2B", "Joao Pires", "x", 0.90, None, None, None, None],
+        ["nov/2026", "CHAT B2B", "Kleber Ramos", "x", None, None, 0.90, None, None],
+        ["nov/2026", "CHAT B2B", "Lia Torres", "x", None, None, 0.90, None, None],
+        ["nov/2026", "", "Total", "", 0.8, None, 0.7, 0.1, 0.9],
     ]
     for l in linhas:
         ws.append(l)
@@ -45,21 +48,27 @@ def criar_exportacao(caminho: Path):
 
 
 def criar_colab(caminho: Path):
+    # Sem coluna de e-mail do supervisor: ele é achado pelo nome na própria COLAB.
     linhas = [
-        "NOME;MATRICULA;EMAIL;GRUPO;SUPERVISOR;EMAIL_SUPERVISOR;Início Vigência;Fim Vigência",
-        "Ana Silva;1001;ana@x.com;TOP CLASS B2B;Sup A;supa@x.com;01/01/2025;",
-        "Bruno Souza;1002;bruno@x.com;TOP CONVERGENTE B2B;;;01/10/2026;",
-        "Bruno Souza;1002;bruno@x.com;TOP CLASS B2B;Sup B;supb@x.com;01/01/2025;",
-        "Carla Dias;1003;carla@x.com;CHAT B2B;Sup C;supc@x.com;;",
-        "Diego Lima;1004;diego@x.com;FIDELIZACAO TOP FIXA B2B;;;;",
-        "Eva Rocha;1005;eva@x.com;FIDELIZACAO TOP MOVEL B2B;Sup E;;;",
-        "Fabio Nunes;1006.0;fabio@x.com;ATENDIMENTO SUPORTE GN CS TOP B2B;Sup F;supf@x.com;;",
-        "Gabi Melo;1007;gabi@x.com;TOP CLASS B2B;Sup A;supa@x.com;;",
-        "Hugo Alves;1008;hugo@x.com;TOP CLASS B2B;Sup A;supa@x.com;;",
-        "Hugo Alves;1009;hugo2@x.com;TOP CLASS B2B;Sup A;supa@x.com;;",
-        "Iris Costa;1010;iris-sem-arroba;CHAT B2B;Sup C;supc@x.com;;",
-        "Joao Pires;1011;joao@x.com;MINHAS SOLICITACOES B2B;Sup J;supj@x.com;;",
-        "Lia Torres;1012;lia@x.com;CHAT B2B;Sup C;supc@x.com;01/01/2024;31/08/2026",
+        "NOME;MATRICULA;EMAIL;GRUPO;SUPERVISOR;Início Vigência;Fim Vigência",
+        "Ana Silva;1001;ana@x.com;TOP CLASS B2B;Sup A;01/01/2025;",
+        "Bruno Souza;1002;bruno@x.com;TOP CONVERGENTE B2B;;01/10/2026;",
+        "Bruno Souza;1002;bruno@x.com;TOP CLASS B2B;Sup B;01/01/2025;",
+        "Carla Dias;1003;carla@x.com;CHAT B2B;Sup C;;",
+        "Diego Lima;1004;diego@x.com;FIDELIZACAO TOP FIXA B2B;;;",
+        "Eva Rocha;1005;eva@x.com;FIDELIZACAO TOP MOVEL B2B;Sup Inexistente;;",
+        "Fabio Nunes;1006.0;fabio@x.com;ATENDIMENTO SUPORTE GN CS TOP B2B;Sup Amb;;",
+        "Gabi Melo;1007;gabi@x.com;TOP CLASS B2B;Sup A;;",
+        "Hugo Alves;1008;hugo@x.com;TOP CLASS B2B;Sup A;;",
+        "Hugo Alves;1009;hugo2@x.com;TOP CLASS B2B;Sup A;;",
+        "Iris Costa;1010;iris-sem-arroba;CHAT B2B;Sup C;;",
+        "Joao Pires;1011;joao@x.com;MINHAS SOLICITACOES B2B;Sup A;;",
+        "Lia Torres;1012;lia@x.com;CHAT B2B;Sup C;01/01/2024;31/08/2026",
+        "SUP A;9001;supa@x.com;SUPERVISAO;;;",
+        "Sup B;9002;supb@x.com;SUPERVISAO;;;",
+        "Sup C;9003;supc@x.com;SUPERVISAO;;01/01/2020;31/12/2025",
+        "Sup Amb;9004;amb1@x.com;SUPERVISAO;;;",
+        "Sup Amb;9005;amb2@x.com;SUPERVISAO;;;",
     ]
     caminho.write_text("\n".join(linhas) + "\n", encoding="utf-8-sig")
 
@@ -67,16 +76,19 @@ def criar_colab(caminho: Path):
 def criar_metas(caminho: Path):
     wb = Workbook()
     ws = wb.active
-    ws.append(["Visão", "Indicador", "Unidade", "Direção", datetime(2026, 10, 1), "nov/2026"])
+    ws.append(["Visão", "Indicador", "Unidade", "Direção", datetime(2026, 10, 1), "nov/2026",
+               "Meta padrão"])
     for l in [
-        ["TOP", "NPS", "%", "Maior é melhor", 0.70, 0.75],
-        ["TOP", "TMA", "seg", "Menor é melhor", 360, 360],
-        ["Chat", "FCR", "%", "Maior é melhor", 60, 60],
-        ["Fidelizar Fixa", "NPS", "%", "Maior é melhor", 0.8, 0.8],
-        ["Fidelizar Móvel", "NPS", "%", "Maior é melhor", 0.8, 0.8],
-        ["Fidelizar Móvel", "Rechamada", "%", "Menor é melhor", 0.1, 0.1],
-        ["Suporte GN", "FCR", "%", "Maior é melhor", 0.7, 0.7],
-        ["Suporte GN", "Rechamada", "%", "Menor é melhor", 0.1, 0.1],
+        ["TOP", "NPS", "%", "Maior é melhor", 0.70, 0.75, 0.5],
+        ["TOP", "TMA", "seg", "Menor é melhor", 360, None, 360],     # mês vazio -> padrão
+        ["TOP", "Aderência", None, "Maior é melhor", 0.9, 0.9, None],  # "% Aderência" na exportação
+        ["CHAT B2B", "FCR", "%", "Maior é melhor", 60, 60, None],    # visão = nome do grupo
+        ["Fidelizar Fixa", "NPS", "%", "Maior é melhor", 0.8, 0.8, None],
+        ["Fidelizar Móvel", "NPS", "%", "Maior é melhor", 0.8, 0.8, None],
+        ["Fidelizar Móvel", "Rechamada", "%", "Menor é melhor", 0.1, 0.1, None],
+        ["Suporte GN", "FCR", "%", "Maior é melhor", 0.7, 0.7, None],
+        ["Suporte GN", "Rechamada", "%", "Menor é melhor", 0.1, 0.1, None],
+        ["Minhas Solicitações", "NPS", "%", "Maior é melhor", 0.5, 0.5, None],
     ]:
         ws.append(l)
     wb.save(caminho)
@@ -139,18 +151,31 @@ def test_execucao_completa(ambiente):
     assert motivos["Gabi Melo"] == "GRUPO_DIVERGENTE"
     assert motivos["Hugo Alves"] == "AMBIGUO"
     assert motivos["Iris Costa"] == "EMAIL_INVALIDO"
-    assert motivos["Joao Pires"] == "SEM_INDICADOR_AVALIADO"
+    assert motivos["Joao Pires"].startswith("GRUPO_BLOQUEADO_MINHAS_SOLICITACOES")
     assert motivos["Kleber Ramos"] == "NAO_LOCALIZADO_COLAB"
     assert motivos["Lia Torres"] == "NAO_LOCALIZADO_COLAB"   # vigência encerrada
     assert "Total" not in resumo.index
     assert resumo.loc["Fabio Nunes", "MATRICULA"] == "1006"
 
-    sup = pa.set_index("NOME_OPERADOR")["NOTIFICAR_SUPERVISOR"]
-    assert sup["Bruno Souza"] == "SIM"                 # recuperado de outro registro vigente
+    pa_i = pa.set_index("NOME_OPERADOR")
+    sup = pa_i["NOTIFICAR_SUPERVISOR"]
+    assert pa_i.loc["Ana Silva", "EMAIL_SUPERVISOR"] == "supa@x.com"   # achado pelo nome
+    assert pa_i.loc["Bruno Souza", "EMAIL_SUPERVISOR"] == "supb@x.com"
+    assert pa_i.loc["Carla Dias", "EMAIL_SUPERVISOR"] == "supc@x.com"  # cadastro não vigente
+    assert sup["Bruno Souza"] == "SIM"                 # supervisor de outro registro vigente
     assert sup["Diego Lima"] == "NAO"                  # sem supervisor, mas recebe
-    assert sup["Éva Rocha"] == "NAO"                  # supervisor sem e-mail
+    assert sup["Éva Rocha"] == "NAO"                   # supervisor não está na COLAB
+    assert sup["Fabio Nunes"] == "NAO"                 # nome com 2 e-mails
     vinc = ler(saida, "Auditoria_Vinculos").set_index("NOME_OPERADOR")
     assert vinc.loc["Bruno Souza", "ORIGEM_SUPERVISOR"] == "OUTRO_REGISTRO_VIGENTE"
+    assert vinc.loc["Ana Silva", "ORIGEM_EMAIL_SUPERVISOR"] == "COLAB_PELO_NOME"
+    assert vinc.loc["Carla Dias", "ORIGEM_EMAIL_SUPERVISOR"] == "COLAB_PELO_NOME_NAO_VIGENTE"
+    assert vinc.loc["Fabio Nunes", "ORIGEM_EMAIL_SUPERVISOR"] == "SUPERVISOR_AMBIGUO"
+    assert vinc.loc["Éva Rocha", "ORIGEM_EMAIL_SUPERVISOR"] == \
+        "SUPERVISOR_NAO_LOCALIZADO_NA_COLAB"
+    assert resumo.loc["Ana Silva", "VISAO_META"] == "TOP"
+    assert resumo.loc["Carla Dias", "VISAO_META"] == "CHAT B2B"
+    assert resumo.loc["Éva Rocha", "VISAO_META"] == "Fidelizar Móvel"  # nome completo
 
     chaves = pa["CHAVE_DISPARO"]
     assert chaves.is_unique and chaves.str.fullmatch(r"[0-9a-f]{64}").all()
@@ -173,6 +198,12 @@ def test_execucao_completa(ambiente):
     assert diego["STATUS"] == "ATINGIDA" and diego["DIFERENCA"] == 0
     tma = res[(res["NOME_OPERADOR"] == "Ana Silva") & (res["INDICADOR"] == "TMA")].iloc[0]
     assert tma["RESULTADO"] == 300 and tma["STATUS"] == "ATINGIDA"
+    assert tma["META"] == 360 and tma["ORIGEM_META"] == "META_PADRAO"
+    nps = res[(res["NOME_OPERADOR"] == "Ana Silva") & (res["INDICADOR"] == "NPS")].iloc[0]
+    assert nps["META"] == 0.75 and nps["ORIGEM_META"] == "META_DO_MES"
+    ader = res[(res["NOME_OPERADOR"] == "Ana Silva") & (res["INDICADOR"] == "Aderência")].iloc[0]
+    assert ader["COLUNA_EXPORTACAO"] == "% Aderência" and ader["STATUS"] == "ATINGIDA"
+    assert ader["UNIDADE"] == "PCT"
     assert not ((res["NOME_OPERADOR"] == "Ana Silva") & (res["RESULTADO"] == 0.10)).any()
 
     aud = ler(saida, "Auditoria").set_index("ITEM")["VALOR"]
@@ -222,6 +253,13 @@ def test_para_numero(valor, esperado):
     n, t = pi.para_numero(valor)
     assert t == esperado[1]
     assert (n is None and esperado[0] is None) or n == pytest.approx(esperado[0])
+
+
+def test_de_para_indicadores():
+    assert pi.norm_indicador("% Aderência") == "ADERENCIA"
+    assert pi.norm_indicador("% Pausa") == "PAUSA"
+    assert pi.norm_indicador("Aderência (%)") == "ADERENCIA"
+    assert pi.norm_indicador("TMA") == "TMA"
 
 
 def test_formatacao():

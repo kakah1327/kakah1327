@@ -1,4 +1,4 @@
-# Disparo de Indicadores – guia completo (v4.0.0)
+# Disparo de Indicadores – guia completo (v4.1.0)
 
 Este guia substitui o fluxo antigo "IND - Disparo de Indicadores". Ele tem 4 peças:
 
@@ -48,8 +48,8 @@ Assim o SharePoint guarda o histórico de versões e o rollback é só "Restaura
 | Entrada | Onde | Observação |
 |---|---|---|
 | Exportação do painel | `Downloads\data.xlsx`, `data (1).xlsx`… | Usa a **mais recente válida**. Precisa das colunas Mês, Grupo, Operador e dos indicadores. |
-| COLAB | `Central_de_Reports\Bases\COLAB_CONSOLIDADA.csv` ou `.xlsx` | Colunas mínimas: NOME, MATRICULA, EMAIL, GRUPO. Opcionais: SUPERVISOR, EMAIL_SUPERVISOR, início/fim de vigência, status. |
-| Metas | `Central_de_Reports\Bases\metas.xlsx` | Colunas Visão, Indicador, Direção (+ Unidade). Meta em uma coluna por mês (`nov/2026`) **ou** colunas Competência + Meta. |
+| COLAB | `Central_de_Reports\Bases\COLAB_CONSOLIDADA.csv` ou `.xlsx` | Colunas mínimas: NOME, MATRICULA, EMAIL, GRUPO. Opcionais: SUPERVISOR, início/fim de vigência, status. **Não precisa** de coluna de e-mail do supervisor. |
+| Metas | `Central_de_Reports\Bases\metas.xlsx` | Colunas Visão, Indicador, Direção (+ Unidade). Meta em uma coluna por mês (`nov/2026`) **ou** colunas Competência + Meta, e a coluna **Meta padrão** para quando o mês estiver vazio. |
 
 Se algum arquivo estiver em outro lugar, informe com `--colab "<caminho>"` / `--metas "<caminho>"`.
 Se uma coluna tiver outro nome, o script para e mostra as colunas que encontrou. Aí basta
@@ -81,21 +81,29 @@ Abas: `Resumo_Disparo`, `Resultado_Indicadores`, `Saida_PowerAutomate` (tabela *
 - Cruza com a COLAB **vigente** por nome normalizado (sem acento, maiúsculas, espaços simples) + grupo.
 - Bloqueia: `NAO_LOCALIZADO_COLAB`, `GRUPO_DIVERGENTE`, `AMBIGUO` (mesmo nome e grupo com 2 matrículas), `CADASTRO_SEM_MATRICULA`, `EMAIL_INVALIDO`, `DUPLICADO_NA_EXPORTACAO`, `GRUPO_SEM_VISAO_DE_META`, `SEM_INDICADOR_AVALIADO`, `CHAVE_DUPLICADA`.
 - Sem supervisor no registro: procura em outro registro vigente da mesma matrícula. Se não achar, a pessoa **recebe** o resultado e `NOTIFICAR_SUPERVISOR = NAO`.
-- Meta por visão + indicador + competência. Resultado **igual** à meta = atingida. Indicador vazio ou sem meta não entra na conta.
+- **E-mail do supervisor**: localizado pelo **nome do supervisor** na própria COLAB (cadastro vigente primeiro; se não houver, qualquer cadastro). Se o nome tiver mais de um e-mail (`SUPERVISOR_AMBIGUO`) ou não existir (`SUPERVISOR_NAO_LOCALIZADO_NA_COLAB`), o supervisor não é notificado. A origem fica em `Auditoria_Vinculos › ORIGEM_EMAIL_SUPERVISOR`.
+- **Meta do mês**; se estiver vazia, usa a **Meta padrão**. A origem fica em `Resultado_Indicadores › ORIGEM_META`.
+- **Indicadores**: `% Aderência` casa com `Aderência`, `% Pausa` com `Pausa` (o `%` e os acentos são ignorados). Nomes realmente diferentes vão em `DE_PARA_INDICADORES`. Indicadores da exportação sem meta aparecem na aba Auditoria (`Indicadores sem meta – <visão>`).
+- **Minhas Solicitações continua bloqueado** (`GRUPOS_BLOQUEADOS`): é processado só para auditoria e não entra no disparo.
+- Resultado **igual** à meta = atingida. Indicador vazio ou sem meta não entra na conta.
 - Classificação: todas atingidas = `BOM_RESULTADO`; algumas = `ATENCAO`; nenhuma = `REQUER_ATUACAO`.
 - Meta de percentual digitada como `85` é lida como `85%`.
 - `CHAVE_DISPARO` = SHA-256 de competência + matrícula + grupo. O cartão leva só a chave (sem matrícula ou e-mail).
 
-De-para de grupos (no topo do script, `MAPA_GRUPO_VISAO`):
+De-para de grupos (no topo do script, `MAPA_GRUPO_VISAO`). Cada grupo aponta para o **nome
+completo da visão como está na coluna Visão do metas.xlsx**. A comparação é exata (ignora só
+acento e maiúscula). Se o metas usar o próprio nome do grupo como visão, ele é reconhecido
+sozinho. Grupo cuja visão não for achada fica bloqueado com `GRUPO_SEM_VISAO_DE_META`, e a aba
+Auditoria lista todas as visões que existem no metas.xlsx para você copiar o nome certo.
 
-| Visão da meta | Grupo |
+| Grupo | Visão configurada hoje (trocar pelo nome completo do metas.xlsx) |
 |---|---|
-| Suporte GN | ATENDIMENTO SUPORTE GN CS TOP B2B |
-| Fidelizar Fixa | FIDELIZACAO TOP FIXA B2B |
-| Fidelizar Móvel | FIDELIZACAO TOP MOVEL B2B |
-| Minhas Solicitações | MINHAS SOLICITACOES B2B |
-| TOP | TOP CLASS B2B e TOP CONVERGENTE B2B |
-| Chat | CHAT B2B |
+| ATENDIMENTO SUPORTE GN CS TOP B2B | Suporte GN |
+| FIDELIZACAO TOP FIXA B2B | Fidelizar Fixa |
+| FIDELIZACAO TOP MOVEL B2B | Fidelizar Móvel |
+| MINHAS SOLICITACOES B2B | Minhas Solicitações (bloqueado) |
+| TOP CLASS B2B e TOP CONVERGENTE B2B | TOP |
+| CHAT B2B | Chat |
 
 ### 1.7 Conferência antes de disparar
 1. Leia o `log_ultima_geracao.txt`: competência, elegíveis e classificações.

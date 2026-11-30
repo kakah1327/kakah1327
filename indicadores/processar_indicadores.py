@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-processar_indicadores.py - v4.0.0
+processar_indicadores.py - v4.1.0
 
 Prepara a base de disparo individual de indicadores. NÃO envia nada:
 o envio é feito depois pelo Power Automate, lendo a tabela `tblDisparos`
@@ -27,6 +27,11 @@ Regras assumidas (ajuste aqui se a regra de negócio for outra):
  - Indicador sem resultado ou sem meta não entra na avaliação.
  - Pessoa sem nenhum indicador avaliado é BLOQUEADA (não recebe disparo).
  - Operador sem supervisor recebe o próprio resultado; supervisor não é notificado.
+ - E-mail do supervisor: coluna própria, se existir; senão, localizado pelo NOME do
+   supervisor na COLAB (vigente primeiro). Nome com mais de um e-mail = não notifica.
+ - Meta do mês; se vazia, coluna "Meta padrão".
+ - "% Aderência" casa com "Aderência" (ver DE_PARA_INDICADORES).
+ - Minhas Solicitações continua bloqueado (ver GRUPOS_BLOQUEADOS).
 """
 from __future__ import annotations
 
@@ -54,7 +59,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSAO = "4.0.0"
+VERSAO = "4.1.0"
 
 # ---------------------------------------------------------------------------
 # CONFIGURAÇÃO
@@ -73,15 +78,33 @@ NOME_TABELA_PA = "tblDisparos"
 NOME_LOG = "log_ultima_geracao.txt"
 QTD_PILOTO = 5
 
-# Grupo operacional (COLAB / exportação)  ->  visão da meta (metas.xlsx)
+# Grupo operacional (COLAB / exportação)  ->  nome(s) da visão na coluna "Visão" do metas.xlsx.
+# Coloque o nome COMPLETO exatamente como está no metas.xlsx (acento e maiúscula não importam).
+# Se o metas.xlsx usar o próprio nome do grupo como visão, ele é reconhecido automaticamente.
+# A comparação é exata: "TOP" não casa com "TOP CLASS B2B" por acidente.
 MAPA_GRUPO_VISAO = {
-    "ATENDIMENTO SUPORTE GN CS TOP B2B": "SUPORTE GN",
-    "FIDELIZACAO TOP FIXA B2B": "FIDELIZAR FIXA",
-    "FIDELIZACAO TOP MOVEL B2B": "FIDELIZAR MOVEL",
-    "MINHAS SOLICITACOES B2B": "MINHAS SOLICITACOES",
-    "TOP CLASS B2B": "TOP",
-    "TOP CONVERGENTE B2B": "TOP",
-    "CHAT B2B": "CHAT",
+    "ATENDIMENTO SUPORTE GN CS TOP B2B": ["SUPORTE GN"],
+    "FIDELIZACAO TOP FIXA B2B": ["FIDELIZAR FIXA"],
+    "FIDELIZACAO TOP MOVEL B2B": ["FIDELIZAR MOVEL"],
+    "MINHAS SOLICITACOES B2B": ["MINHAS SOLICITACOES"],
+    "TOP CLASS B2B": ["TOP"],
+    "TOP CONVERGENTE B2B": ["TOP"],
+    "CHAT B2B": ["CHAT"],
+}
+
+# Grupos que continuam fora do disparo (são processados só para auditoria).
+GRUPOS_BLOQUEADOS = {
+    "MINHAS SOLICITACOES B2B": "GRUPO_BLOQUEADO_MINHAS_SOLICITACOES "
+                               "(indicadores não batem com as colunas da exportação)",
+}
+
+# De-para de indicadores: nome na exportação -> nome no metas.xlsx.
+# "%", parênteses e acentos já são ignorados automaticamente
+# ("% Aderência" casa com "Aderência", "% Pausa" com "Pausa").
+# Use este dicionário só para nomes realmente diferentes.
+DE_PARA_INDICADORES = {
+    "% ADERENCIA": "ADERENCIA",
+    "% PAUSA": "PAUSA",
 }
 
 # Nomes aceitos para cada coluna (comparação sem acento, espaço ou pontuação).
@@ -115,6 +138,7 @@ ALIAS_METAS_OPCIONAL = {
     "UNIDADE": ["Unidade", "Formato"],
     "COMPETENCIA": ["Competência", "Competencia", "Mês", "Mes"],
     "META": ["Meta", "Valor Meta"],
+    "META_PADRAO": ["Meta padrão", "Meta Padrao", "Meta Default", "Meta Geral"],
 }
 # Colunas da exportação que nunca são indicador.
 NAO_INDICADORES = {
@@ -170,6 +194,24 @@ def norm(v) -> str:
 
 def norm_coluna(v) -> str:
     return re.sub(r"[^A-Z0-9]", "", norm(v))
+
+
+_DE_PARA_IND_N = None
+
+
+def norm_indicador(v) -> str:
+    """'% Aderência' -> 'ADERENCIA'; aplica DE_PARA_INDICADORES."""
+    global _DE_PARA_IND_N
+    if _DE_PARA_IND_N is None:
+        _DE_PARA_IND_N = {_limpar_ind(k): _limpar_ind(v) for k, v in DE_PARA_INDICADORES.items()}
+    n = _limpar_ind(v)
+    return _DE_PARA_IND_N.get(n, n)
+
+
+def _limpar_ind(v) -> str:
+    s = norm(v).replace("%", " ")
+    s = re.sub(r"[()\[\]_\-]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def texto(v) -> str:
@@ -293,13 +335,15 @@ def para_data(v):
     return None
 
 
-def tipo_unidade(unidade, eh_tempo: bool) -> str:
+def tipo_unidade(unidade, eh_tempo: bool, nome_indicador="") -> str:
     bruto = str(unidade or "")
     n = norm(unidade)
     if "%" in bruto or n in ("PERCENTUAL", "PERCENTAGEM", "PORCENTAGEM", "PCT"):
         return "PCT"
     if eh_tempo or n in ("SEG", "SEGUNDOS", "S", "TEMPO", "HH:MM:SS"):
         return "TEMPO"
+    if not n and "%" in str(nome_indicador or ""):
+        return "PCT"  # unidade vazia, mas o nome é "% Aderência"
     return "NUM"
 
 
@@ -518,10 +562,11 @@ def ordenar_registros(df: pd.DataFrame) -> pd.DataFrame:
     ).sort_values(["_ev", "_sup", "_ini"], ascending=False)
 
 
-def vincular(nome_n: str, grupo_n: str, vig: pd.DataFrame) -> dict:
+def vincular(nome_n: str, grupo_n: str, vig: pd.DataFrame, emails_por_nome: dict) -> dict:
     """Cruza um operador com a COLAB vigente por nome normalizado + grupo."""
     r = {"VINCULO": "", "MATRICULA": "", "EMAIL": "", "SUPERVISOR": "", "EMAIL_SUPERVISOR": "",
-         "ORIGEM_EMAIL": "", "ORIGEM_SUPERVISOR": "", "CANDIDATOS_MESMO_GRUPO": 0,
+         "ORIGEM_EMAIL": "", "ORIGEM_SUPERVISOR": "", "ORIGEM_EMAIL_SUPERVISOR": "",
+         "CANDIDATOS_MESMO_GRUPO": 0,
          "GRUPOS_ENCONTRADOS": "", "MOTIVOS": []}
     cands = vig[vig["NOME_N"] == nome_n]
     mesmo = cands[cands["GRUPO_N"] == grupo_n]
@@ -566,9 +611,39 @@ def vincular(nome_n: str, grupo_n: str, vig: pd.DataFrame) -> dict:
         r["ORIGEM_SUPERVISOR"] = "OUTRO_REGISTRO_VIGENTE" if fonte is not None else "AUSENTE"
     if fonte is not None:
         r["SUPERVISOR"] = fonte["SUPERVISOR"]
-        r["EMAIL_SUPERVISOR"] = fonte["EMAIL_SUPERVISOR"] if email_valido(
-            fonte["EMAIL_SUPERVISOR"]) else ""
+        if email_valido(fonte["EMAIL_SUPERVISOR"]):
+            r["EMAIL_SUPERVISOR"] = fonte["EMAIL_SUPERVISOR"]
+            r["ORIGEM_EMAIL_SUPERVISOR"] = "COLUNA_EMAIL_SUPERVISOR"
+        else:
+            email, origem = email_supervisor_pelo_nome(r["SUPERVISOR"], emails_por_nome)
+            r["EMAIL_SUPERVISOR"], r["ORIGEM_EMAIL_SUPERVISOR"] = email, origem
+    else:
+        r["ORIGEM_EMAIL_SUPERVISOR"] = "SEM_SUPERVISOR"
     return r
+
+
+def indexar_emails_por_nome(colab: pd.DataFrame) -> dict:
+    """NOME normalizado -> (e-mails válidos em registros vigentes, e-mails válidos em todos)."""
+    idx = {}
+    for _, l in colab.iterrows():
+        if not email_valido(l["EMAIL"]):
+            continue
+        vig, todos = idx.setdefault(l["NOME_N"], (set(), set()))
+        todos.add(l["EMAIL"])
+        if l["VIGENTE"]:
+            vig.add(l["EMAIL"])
+    return idx
+
+
+def email_supervisor_pelo_nome(nome_supervisor: str, emails_por_nome: dict):
+    """Não existe coluna de e-mail do supervisor: localiza pelo nome dele na COLAB."""
+    vig, todos = emails_por_nome.get(norm(nome_supervisor), (set(), set()))
+    for conjunto, origem in ((vig, "COLAB_PELO_NOME"), (todos, "COLAB_PELO_NOME_NAO_VIGENTE")):
+        if len(conjunto) == 1:
+            return next(iter(conjunto)), origem
+        if len(conjunto) > 1:
+            return "", "SUPERVISOR_AMBIGUO"
+    return "", "SUPERVISOR_NAO_LOCALIZADO_NA_COLAB"
 
 
 # ---------------------------------------------------------------------------
@@ -583,12 +658,14 @@ class Meta:
     ajustada_pct: bool
 
 
-def ler_metas(caminho: Path, inconsistencias: list) -> dict:
+def ler_metas(caminho: Path, inconsistencias: list):
+    """Retorna (metas, visoes). metas[(visao_n, indicador_n, comp)] = Meta;
+    comp = None guarda a "Meta padrão", usada quando a meta do mês está vazia.
+    visoes[visao_n] = nome completo como está no metas.xlsx."""
     df, _, _ = ler_excel_com_cabecalho(caminho, ALIAS_METAS)
     c = {k: achar_coluna(df, v, k, caminho.name) for k, v in ALIAS_METAS.items()}
     c.update({k: achar_coluna(df, v, k, caminho.name, obrigatoria=False)
               for k, v in ALIAS_METAS_OPCIONAL.items()})
-    # A coluna "Grupo" só vale como visão se não houver "Visão".
     formato_longo = c["COMPETENCIA"] is not None and c["META"] is not None
     colunas_mes = {}
     if not formato_longo:
@@ -596,35 +673,37 @@ def ler_metas(caminho: Path, inconsistencias: list) -> dict:
             comp = competencia_de(col)
             if comp:
                 colunas_mes[col] = comp
-        if not colunas_mes:
+        if not colunas_mes and c["META_PADRAO"] is None:
             raise ErroEntrada(
                 f"{caminho.name}: não achei metas. Use colunas Competência + Meta, "
-                f"ou uma coluna por mês (ex.: nov/2026)."
+                f"uma coluna por mês (ex.: nov/2026) e/ou a coluna Meta padrão."
             )
 
-    metas, conflitos = {}, set()
+    metas, conflitos, visoes = {}, set(), {}
 
     def registrar(visao, indicador, comp, valor_bruto, direcao, unidade, linha):
         valor, eh_tempo = para_numero(valor_bruto)
         if valor is None:
             return
-        tipo = tipo_unidade(unidade, eh_tempo)
+        tipo = tipo_unidade(unidade, eh_tempo, indicador)
         ajust = False
         if tipo == "PCT":
             valor, ajust = ajustar_pct(valor)
-        chave = (norm(visao), norm(indicador), comp)
+        chave = (norm(visao), norm_indicador(indicador), comp)
         nova = Meta(valor, direcao, tipo, texto(indicador), ajust)
         if chave in metas and abs(metas[chave].valor - valor) > 1e-9:
             conflitos.add(chave)
+            quando = texto_competencia(comp) if comp else "meta padrão"
             inconsistencias.append(_inc("META_CONFLITANTE", "ALTA", "", texto(visao),
-                                        f"{texto(indicador)} {texto_competencia(comp)} "
-                                        f"tem metas diferentes (linha {linha})."))
+                                        f"{texto(indicador)} ({quando}) tem metas diferentes "
+                                        f"(linha {linha})."))
         metas[chave] = nova
 
     for i in df.index:
         visao, indicador = df.at[i, c["VISAO"]], df.at[i, c["INDICADOR"]]
         if vazio(visao) or vazio(indicador):
             continue
+        visoes.setdefault(norm(visao), texto(visao))
         direcao = direcao_de(df.at[i, c["DIRECAO"]])
         unidade = df.at[i, c["UNIDADE"]] if c["UNIDADE"] else None
         if direcao is None:
@@ -633,6 +712,8 @@ def ler_metas(caminho: Path, inconsistencias: list) -> dict:
                                         f"'{texto(df.at[i, c['DIRECAO']])}' não reconhecida "
                                         f"(use 'maior é melhor' ou 'menor é melhor')."))
             continue
+        if c["META_PADRAO"] is not None:
+            registrar(visao, indicador, None, df.at[i, c["META_PADRAO"]], direcao, unidade, i + 2)
         if formato_longo:
             comp = competencia_de(df.at[i, c["COMPETENCIA"]])
             if comp:
@@ -643,7 +724,17 @@ def ler_metas(caminho: Path, inconsistencias: list) -> dict:
 
     for chave in conflitos:
         metas.pop(chave, None)
-    return metas
+    return metas, visoes
+
+
+def buscar_meta(metas: dict, visao_n: str, indicador, comp):
+    """Meta do mês; se estiver vazia, a Meta padrão. Retorna (Meta|None, origem)."""
+    ind = norm_indicador(indicador)
+    if (visao_n, ind, comp) in metas:
+        return metas[(visao_n, ind, comp)], "META_DO_MES"
+    if (visao_n, ind, None) in metas:
+        return metas[(visao_n, ind, None)], "META_PADRAO"
+    return None, ""
 
 
 # ---------------------------------------------------------------------------
@@ -758,11 +849,12 @@ def _inc(tipo, gravidade, operador, grupo, detalhe) -> dict:
             "GRUPO": grupo, "DETALHE": detalhe}
 
 
-def visao_do_grupo(grupo_n: str):
-    if grupo_n in MAPA_GRUPO_VISAO:
-        return MAPA_GRUPO_VISAO[grupo_n]
-    if grupo_n in set(MAPA_GRUPO_VISAO.values()):
-        return grupo_n
+def visao_do_grupo(grupo_n: str, visoes_metas: dict):
+    """Devolve a visão (normalizada) do metas.xlsx para o grupo, ou None."""
+    candidatas = [norm(v) for v in MAPA_GRUPO_VISAO.get(grupo_n, [])] + [grupo_n]
+    for c in candidatas:
+        if c in visoes_metas:
+            return c
     return None
 
 
@@ -871,11 +963,15 @@ def processar(args) -> dict:
     arq_metas = localizar_base(raiz, args.metas, ["metas.xlsx"], "metas.xlsx")
     colab = ler_colab(arq_colab, comp)
     vig = colab[colab["VIGENTE"]]
-    metas = ler_metas(arq_metas, inconsistencias)
+    metas, visoes_metas = ler_metas(arq_metas, inconsistencias)
+    emails_por_nome = indexar_emails_por_nome(colab)
     auditoria += [("Arquivo COLAB", str(arq_colab)), ("Registros COLAB", len(colab)),
                   ("Registros COLAB vigentes", len(vig)), ("Arquivo de metas", str(arq_metas)),
                   ("Metas carregadas (todas as competências)", len(metas)),
-                  ("Metas da competência", sum(1 for k in metas if k[2] == comp))]
+                  ("Metas da competência", sum(1 for k in metas if k[2] == comp)),
+                  ("Metas padrão", sum(1 for k in metas if k[2] is None)),
+                  ("Visões no metas.xlsx", " | ".join(visoes_metas.values()))]
+    indicadores_sem_meta: dict = {}
 
     # 4. Pessoa a pessoa
     base = base.assign(_NOME_N=base[c_op].map(norm), _GRUPO_N=base[c_grp].map(norm))
@@ -889,10 +985,17 @@ def processar(args) -> dict:
             motivos.append("GRUPO_VAZIO")
         if dup.loc[idx]:
             motivos.append("DUPLICADO_NA_EXPORTACAO")
-        visao = visao_do_grupo(grupo_n)
+        if grupo_n in GRUPOS_BLOQUEADOS:
+            motivos.append(GRUPOS_BLOQUEADOS[grupo_n])
+        visao = visao_do_grupo(grupo_n, visoes_metas)
         if grupo_n and visao is None:
             motivos.append("GRUPO_SEM_VISAO_DE_META")
-        v = vincular(nome_n, grupo_n, vig)
+            esperado = MAPA_GRUPO_VISAO.get(grupo_n, [])
+            inconsistencias.append(_inc(
+                "GRUPO_SEM_VISAO_DE_META", "ALTA", nome, grupo,
+                f"Visão esperada {esperado or [grupo]} não existe no metas.xlsx. "
+                f"Ajuste MAPA_GRUPO_VISAO com o nome completo da visão."))
+        v = vincular(nome_n, grupo_n, vig, emails_por_nome)
         motivos += v["MOTIVOS"]
         mat = v["MATRICULA"]
         chave = sha256(comp_txt, mat, grupo_n) if mat else sha256(comp_txt, "SEM_MATRICULA",
@@ -901,8 +1004,15 @@ def processar(args) -> dict:
         linhas_ind = []
         for col in indicadores:
             res, res_tempo = para_numero(l[col])
-            meta = metas.get((norm(visao), norm(col), comp)) if visao else None
-            tipo = meta.tipo if meta else tipo_unidade(None, res_tempo)
+            meta, origem_meta = buscar_meta(metas, visao, col, comp) if visao else (None, "")
+            tipo = meta.tipo if meta else tipo_unidade(None, res_tempo, col)
+            meta_valor = meta.valor if meta else None
+            if meta and tipo == "NUM" and "%" in str(col):
+                # Metas sem unidade, mas a coluna da exportação é "% ...": é percentual.
+                tipo = "PCT"
+                meta_valor, _ = ajustar_pct(meta_valor)
+            if visao and meta is None and res is not None:
+                indicadores_sem_meta.setdefault(visoes_metas[visao], set()).add(str(col))
             if res is not None and tipo == "PCT":
                 res, _ = ajustar_pct(res)
             if res is None and meta is None:
@@ -912,20 +1022,21 @@ def processar(args) -> dict:
             elif meta is None:
                 status = "SEM_META"
             else:
-                ok = (round(res, 6) >= round(meta.valor, 6) if meta.direcao == "MAIOR"
-                      else round(res, 6) <= round(meta.valor, 6))
+                ok = (round(res, 6) >= round(meta_valor, 6) if meta.direcao == "MAIOR"
+                      else round(res, 6) <= round(meta_valor, 6))
                 status = "ATINGIDA" if ok else "NAO_ATINGIDA"
-            dif = (res - meta.valor) if (res is not None and meta) else None
+            dif = (res - meta_valor) if (res is not None and meta) else None
             linhas_ind.append({
-                "CHAVE_INDICADOR": sha256(comp_txt, mat or nome_n, grupo_n, norm(col)),
+                "CHAVE_INDICADOR": sha256(comp_txt, mat or nome_n, grupo_n, norm_indicador(col)),
                 "CHAVE_DISPARO": chave, "COMPETENCIA": comp_txt, "GRUPO": grupo,
                 "NOME_OPERADOR": nome, "MATRICULA": mat,
                 "INDICADOR": meta.indicador if meta else str(col),
+                "COLUNA_EXPORTACAO": str(col), "ORIGEM_META": origem_meta,
                 "UNIDADE": tipo, "DIRECAO": meta.direcao if meta else "",
-                "RESULTADO": res, "META": meta.valor if meta else None, "DIFERENCA": dif,
+                "RESULTADO": res, "META": meta_valor if meta else None, "DIFERENCA": dif,
                 "STATUS": status,
                 "RESULTADO_FMT": formatar(res, tipo),
-                "META_FMT": formatar(meta.valor, tipo) if meta else "—",
+                "META_FMT": formatar(meta_valor, tipo) if meta else "—",
                 "DIFERENCA_FMT": formatar_diferenca(dif, tipo),
                 "ORIENTACAO": orientacao(status, meta.direcao if meta else "", dif, tipo),
             })
@@ -944,7 +1055,8 @@ def processar(args) -> dict:
 
         notificar = "SIM" if (v["SUPERVISOR"] and v["EMAIL_SUPERVISOR"]) else "NAO"
         if v["VINCULO"] == "OK" and notificar == "NAO":
-            tipo_sup = "SUPERVISOR_SEM_EMAIL" if v["SUPERVISOR"] else "SEM_SUPERVISOR_CADASTRADO"
+            tipo_sup = (v["ORIGEM_EMAIL_SUPERVISOR"] if v["SUPERVISOR"]
+                        else "SEM_SUPERVISOR_CADASTRADO")
             inconsistencias.append(_inc(tipo_sup, "MEDIA", nome, grupo,
                                         "Operador recebe o resultado; supervisor não é notificado."))
 
@@ -963,7 +1075,8 @@ def processar(args) -> dict:
         resultados += linhas_ind
         resumo.append({
             "CHAVE_DISPARO": chave, "COMPETENCIA": comp_txt, "GRUPO": grupo,
-            "VISAO_META": visao or "", "NOME_OPERADOR": nome, "MATRICULA": mat,
+            "VISAO_META": visoes_metas.get(visao, ""), "NOME_OPERADOR": nome,
+            "MATRICULA": mat,
             "EMAIL_OPERADOR": v["EMAIL"], "NOME_SUPERVISOR": v["SUPERVISOR"],
             "EMAIL_SUPERVISOR": v["EMAIL_SUPERVISOR"], "NOTIFICAR_SUPERVISOR": notificar,
             "QTD_INDICADORES": len(linhas_ind), "QTD_AVALIADOS": avaliados,
@@ -979,6 +1092,7 @@ def processar(args) -> dict:
             "QTD_MATRICULAS_MESMO_GRUPO": v["CANDIDATOS_MESMO_GRUPO"],
             "GRUPOS_ENCONTRADOS_NA_COLAB": v["GRUPOS_ENCONTRADOS"],
             "ORIGEM_EMAIL": v["ORIGEM_EMAIL"], "ORIGEM_SUPERVISOR": v["ORIGEM_SUPERVISOR"],
+            "ORIGEM_EMAIL_SUPERVISOR": v["ORIGEM_EMAIL_SUPERVISOR"],
         })
 
     df_resumo = pd.DataFrame(resumo)
@@ -1023,6 +1137,8 @@ def processar(args) -> dict:
         "chaves_duplicadas": int(df_pa["CHAVE_DISPARO"].duplicated().sum()),
     }
     auditoria += [(f"Resultado – {k}", v) for k, v in resumo_numeros.items()]
+    auditoria += [(f"Indicadores sem meta – {vis}", ", ".join(sorted(cols)))
+                  for vis, cols in sorted(indicadores_sem_meta.items())]
     auditoria += [("Chaves do piloto", ", ".join(piloto)),
                   ("Arquivo para o Power Automate", str(pasta_saida / NOME_ARQUIVO_PA)),
                   ("Tabela para o Power Automate", NOME_TABELA_PA)]
