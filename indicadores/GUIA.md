@@ -1,4 +1,4 @@
-# Disparo de Indicadores – guia completo (v4.2.0)
+# Disparo de Indicadores – guia completo (v4.3.0)
 
 Este guia substitui o fluxo antigo "IND - Disparo de Indicadores". Ele tem 4 peças:
 
@@ -84,7 +84,9 @@ Abas: `Resumo_Disparo`, `Resultado_Indicadores`, `Saida_PowerAutomate` (tabela *
 - **E-mail do supervisor**: localizado pelo **nome do supervisor** na própria COLAB (cadastro vigente primeiro; se não houver, qualquer cadastro). Se o nome tiver mais de um e-mail (`SUPERVISOR_AMBIGUO`) ou não existir (`SUPERVISOR_NAO_LOCALIZADO_NA_COLAB`), o supervisor não é notificado. A origem fica em `Auditoria_Vinculos › ORIGEM_EMAIL_SUPERVISOR`.
 - **Meta do mês**; se estiver vazia, usa a **Meta padrão**. A origem fica em `Resultado_Indicadores › ORIGEM_META`.
 - **Indicadores**: `% Aderência` casa com `Aderência`, `% Pausa` com `Pausa` (o `%` e os acentos são ignorados). Nomes realmente diferentes vão em `DE_PARA_INDICADORES`. Indicadores da exportação sem meta aparecem na aba Auditoria (`Indicadores sem meta – <visão>`).
-- **Minhas Solicitações continua bloqueado** (`GRUPOS_BLOQUEADOS`): é processado só para auditoria e não entra no disparo.
+- **Escopo = 5 grupos** (`GRUPOS_ESCOPO`): ATENDIMENTO SUPORTE GN CS TOP B2B, CHAT B2B, FIDELIZACAO TOP FIXA B2B, FIDELIZACAO TOP MOVEL B2B e TOP CONVERGENTE B2B. Qualquer outro grupo (TOP CLASS, MISSAO CRITICA…) fica `GRUPO_FORA_DO_ESCOPO`. Minhas Solicitações continua bloqueado com motivo próprio.
+- **Supervisores não recebem**: quem aparece como SUPERVISOR de alguém na COLAB só acompanha a operação e fica `SUPERVISOR_NAO_RECEBE`.
+- **Contagem de metas** por pessoa: `QTD_AVALIADOS`, `QTD_ATINGIDOS`, `QTD_NAO_ATINGIDOS` e `PERC_METAS_ATINGIDAS` (nas abas Resumo_Disparo e Saida_PowerAutomate, no e-mail e no cartão).
 - Resultado **igual** à meta = atingida. Indicador vazio ou sem meta não entra na conta.
 - Classificação: todas atingidas = `BOM_RESULTADO`; algumas = `ATENCAO`; nenhuma = `REQUER_ATUACAO`.
 - Meta de percentual digitada como `85` é lida como `85%`.

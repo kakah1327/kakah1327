@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-processar_indicadores.py - v4.2.0
+processar_indicadores.py - v4.3.0
 
 Prepara a base de disparo individual de indicadores. NÃO envia nada:
 o envio é feito depois pelo Power Automate, lendo a tabela `tblDisparos`
@@ -31,7 +31,8 @@ Regras assumidas (ajuste aqui se a regra de negócio for outra):
    supervisor na COLAB (vigente primeiro). Nome com mais de um e-mail = não notifica.
  - Meta do mês; se vazia, coluna "Meta padrão".
  - "% Aderência" casa com "Aderência" (ver DE_PARA_INDICADORES).
- - Minhas Solicitações continua bloqueado (ver GRUPOS_BLOQUEADOS).
+ - Escopo: 5 grupos (GRUPOS_ESCOPO). Minhas Solicitações e TOP CLASS ficam fora.
+ - Quem é SUPERVISOR na COLAB não recebe disparo (só acompanha a operação).
 """
 from __future__ import annotations
 
@@ -59,7 +60,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSAO = "4.2.0"
+VERSAO = "4.3.0"
 
 # ---------------------------------------------------------------------------
 # CONFIGURAÇÃO
@@ -93,7 +94,17 @@ MAPA_GRUPO_VISAO = {
     "CHAT B2B": ["Chat B2B – Eficiência", "Chat"],
 }
 
-# Grupos que continuam fora do disparo (são processados só para auditoria).
+# Grupos no escopo do disparo. Qualquer outro grupo (ex.: TOP CLASS B2B, MISSAO CRITICA)
+# é processado só para auditoria e fica BLOQUEADO com GRUPO_FORA_DO_ESCOPO.
+GRUPOS_ESCOPO = {
+    "ATENDIMENTO SUPORTE GN CS TOP B2B",
+    "CHAT B2B",
+    "FIDELIZACAO TOP FIXA B2B",
+    "FIDELIZACAO TOP MOVEL B2B",
+    "TOP CONVERGENTE B2B",
+}
+
+# Grupos bloqueados com motivo específico (também ficam fora do disparo).
 GRUPOS_BLOQUEADOS = {
     "MINHAS SOLICITACOES B2B": "GRUPO_BLOQUEADO_MINHAS_SOLICITACOES "
                                "(indicadores não batem com as colunas da exportação)",
@@ -152,7 +163,8 @@ STATUS_COLAB_INATIVO = {"DESLIGADO", "INATIVO", "DEMITIDO"}
 COLUNAS_PA = [
     "CHAVE_DISPARO", "COMPETENCIA", "GRUPO", "NOME_OPERADOR", "EMAIL_OPERADOR",
     "NOME_SUPERVISOR", "EMAIL_SUPERVISOR", "NOTIFICAR_SUPERVISOR", "CLASSIFICACAO",
-    "QTD_AVALIADOS", "QTD_ATINGIDOS", "STATUS_PROCESSAMENTO", "ASSUNTO_EMAIL",
+    "QTD_AVALIADOS", "QTD_ATINGIDOS", "QTD_NAO_ATINGIDOS", "PERC_METAS_ATINGIDAS",
+    "STATUS_PROCESSAMENTO", "ASSUNTO_EMAIL",
     "CORPO_EMAIL_HTML", "CARTAO_TEAMS_JSON", "PILOTO",
 ]
 LIMITE_CELULA_EXCEL = 32767
@@ -781,8 +793,34 @@ def orientacao(status, direcao, diferenca, tipo) -> str:
     return "Sem meta cadastrada para o seu grupo; não entra na avaliação."
 
 
+def contagem_metas(linhas):
+    """(avaliados, atingidos, não atingidos, % atingidas)."""
+    av = sum(1 for l in linhas if l["STATUS"] in ("ATINGIDA", "NAO_ATINGIDA"))
+    at = sum(1 for l in linhas if l["STATUS"] == "ATINGIDA")
+    return av, at, av - at, (round(at / av * 100, 1) if av else None)
+
+
+def texto_contagem(linhas) -> str:
+    av, at, nat, pct = contagem_metas(linhas)
+    return (f"Indicadores avaliados: {av} | Atingiu a meta: {at} | Não atingiu: {nat} | "
+            f"Metas atingidas: {fmt_num(pct, 1)}%")
+
+
 def montar_html(nome, comp_txt, grupo, classificacao, linhas) -> str:
     rotulo, cor, _, frase = TEXTO_CLASSIFICACAO[classificacao]
+    av, at, nat, pct = contagem_metas(linhas)
+    caixa = 'style="flex:1;padding:10px;border:1px solid #e5e5e5;border-radius:8px;text-align:center;"'
+    resumo_metas = (
+        f'<table style="width:100%;border-collapse:separate;border-spacing:6px;margin:8px 0;">'
+        f"<tr>"
+        + "".join(
+            f'<td {caixa}><div style="font-size:22px;font-weight:bold;color:{COR_VIVO};">{v}</div>'
+            f'<div style="font-size:12px;color:#666;">{t}</div></td>'
+            for v, t in ((av, "Indicadores avaliados"), (at, "Atingiu a meta"),
+                         (nat, "Não atingiu"), (f"{fmt_num(pct, 1)}%", "Metas atingidas"))
+        )
+        + "</tr></table>"
+    )
     e = html.escape
     td = 'style="padding:8px 10px;border-bottom:1px solid #e5e5e5;"'
     th = (f'style="padding:8px 10px;background:#f3eef8;color:{COR_VIVO};'
@@ -804,6 +842,7 @@ def montar_html(nome, comp_txt, grupo, classificacao, linhas) -> str:
         f"(grupo {e(grupo)}).</p>"
         f'<p style="padding:12px 16px;border-left:4px solid {cor};background:#fafafa;">'
         f'<strong style="color:{cor};">{e(rotulo)}</strong><br>{e(frase)}</p>'
+        f"{resumo_metas}"
         f'<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">'
         f"<tr><th {th}>Indicador</th><th {th}>Resultado</th><th {th}>Meta</th>"
         f"<th {th}>Diferença</th><th {th}>Status</th></tr>{corpo_tabela}</table>"
@@ -837,6 +876,8 @@ def montar_cartao(chave, nome, comp_txt, classificacao, linhas) -> str:
             {"type": "TextBlock", "text": rotulo, "weight": "Bolder", "color": cor_card,
              "wrap": True},
             {"type": "TextBlock", "text": frase, "wrap": True, "spacing": "None"},
+            {"type": "TextBlock", "text": texto_contagem(linhas), "wrap": True,
+             "weight": "Bolder"},
             {"type": "FactSet", "facts": fatos},
             {"type": "TextBlock", "text": "O detalhe completo foi enviado por e-mail.",
              "isSubtle": True, "wrap": True, "size": "Small"},
@@ -976,6 +1017,8 @@ def processar(args) -> dict:
     vig = colab[colab["VIGENTE"]]
     metas, visoes_metas = ler_metas(arq_metas, inconsistencias)
     emails_por_nome = indexar_emails_por_nome(colab)
+    # Quem aparece como SUPERVISOR na COLAB só acompanha a operação: não recebe disparo.
+    nomes_supervisores = {norm(x) for x in vig["SUPERVISOR"] if x}
     auditoria += [("Arquivo COLAB", str(arq_colab)), ("Registros COLAB", len(colab)),
                   ("Registros COLAB vigentes", len(vig)), ("Arquivo de metas", str(arq_metas)),
                   ("Metas carregadas (todas as competências)", len(metas)),
@@ -998,6 +1041,10 @@ def processar(args) -> dict:
             motivos.append("DUPLICADO_NA_EXPORTACAO")
         if grupo_n in GRUPOS_BLOQUEADOS:
             motivos.append(GRUPOS_BLOQUEADOS[grupo_n])
+        elif grupo_n and grupo_n not in GRUPOS_ESCOPO:
+            motivos.append("GRUPO_FORA_DO_ESCOPO")
+        if nome_n in nomes_supervisores:
+            motivos.append("SUPERVISOR_NAO_RECEBE")
         visao = visao_do_grupo(grupo_n, visoes_metas)
         if grupo_n and visao is None:
             motivos.append("GRUPO_SEM_VISAO_DE_META")
@@ -1094,7 +1141,9 @@ def processar(args) -> dict:
             "EMAIL_OPERADOR": v["EMAIL"], "NOME_SUPERVISOR": v["SUPERVISOR"],
             "EMAIL_SUPERVISOR": v["EMAIL_SUPERVISOR"], "NOTIFICAR_SUPERVISOR": notificar,
             "QTD_INDICADORES": len(linhas_ind), "QTD_AVALIADOS": avaliados,
-            "QTD_ATINGIDOS": atingidos, "CLASSIFICACAO": classificacao,
+            "QTD_ATINGIDOS": atingidos, "QTD_NAO_ATINGIDOS": avaliados - atingidos,
+            "PERC_METAS_ATINGIDAS": round(atingidos / avaliados * 100, 1) if avaliados else None,
+            "CLASSIFICACAO": classificacao,
             "ELEGIVEL": "NAO" if motivos else "SIM",
             "MOTIVO_BLOQUEIO": "; ".join(dict.fromkeys(motivos)),
             "STATUS_PROCESSAMENTO": "BLOQUEADO" if motivos else "PRONTO_PARA_CONFERENCIA",

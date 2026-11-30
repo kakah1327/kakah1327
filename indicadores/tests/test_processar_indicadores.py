@@ -24,8 +24,8 @@ def criar_exportacao(caminho: Path):
     ws.append(["Mês", "Grupo", "Operador", "Supervisor", "NPS", "TMA", "FCR", "Rechamada",
                "% Aderência"])
     linhas = [
-        ["nov/2026", "TOP CLASS B2B", "Ana Silva", "x", 0.80, dtime(0, 5, 0), None, None, 0.95],
-        ["out/2026", "TOP CLASS B2B", "Ana Silva", "x", 0.10, dtime(0, 9, 0), None, None, 0.1],
+        ["nov/2026", "TOP CONVERGENTE B2B", "Ana Silva", "x", 0.80, dtime(0, 5, 0), None, None, 0.95],
+        ["out/2026", "TOP CONVERGENTE B2B", "Ana Silva", "x", 0.10, dtime(0, 9, 0), None, None, 0.1],
         ["nov/2026", "TOP CONVERGENTE B2B", "Bruno Souza", "x", 0.70, "00:04:00", None, None,
          None],
         ["nov/2026", "CHAT B2B", "Carla Dias", "x", None, None, 0.50, None, None],
@@ -35,11 +35,13 @@ def criar_exportacao(caminho: Path):
         ["nov/2026", "ATENDIMENTO SUPORTE GN CS TOP B2B", "Fabio Nunes", "x", None, None,
          0.60, 0.15, None],
         ["nov/2026", "CHAT B2B", "Gabi Melo", "x", None, None, 0.90, None, None],
-        ["nov/2026", "TOP CLASS B2B", "Hugo Alves", "x", 0.90, None, None, None, None],
+        ["nov/2026", "TOP CONVERGENTE B2B", "Hugo Alves", "x", 0.90, None, None, None, None],
         ["nov/2026", "CHAT B2B", "Iris Costa", "x", None, None, 0.90, None, None],
         ["nov/2026", "MINHAS SOLICITACOES B2B", "Joao Pires", "x", 0.90, None, None, None, None],
         ["nov/2026", "CHAT B2B", "Kleber Ramos", "x", None, None, 0.90, None, None],
         ["nov/2026", "CHAT B2B", "Lia Torres", "x", None, None, 0.90, None, None],
+        ["nov/2026", "TOP CLASS B2B", "Mara Reis", "x", 0.90, None, None, None, None],
+        ["nov/2026", "CHAT B2B", "Sup B", "x", None, None, 0.90, None, None],
         ["nov/2026", "", "Total", "", 0.8, None, 0.7, 0.1, 0.9],
     ]
     for l in linhas:
@@ -51,7 +53,7 @@ def criar_colab(caminho: Path):
     # Sem coluna de e-mail do supervisor: ele é achado pelo nome na própria COLAB.
     linhas = [
         "NOME;MATRICULA;EMAIL;GRUPO;SUPERVISOR;Início Vigência;Fim Vigência",
-        "Ana Silva;1001;ana@x.com;TOP CLASS B2B;Sup A;01/01/2025;",
+        "Ana Silva;1001;ana@x.com;TOP CONVERGENTE B2B;Sup A;01/01/2025;",
         "Bruno Souza;1002;bruno@x.com;TOP CONVERGENTE B2B;;01/10/2026;",
         "Bruno Souza;1002;bruno@x.com;TOP CLASS B2B;Sup B;01/01/2025;",
         "Carla Dias;1003;carla@x.com;CHAT B2B;Sup C;;",
@@ -59,13 +61,14 @@ def criar_colab(caminho: Path):
         "Eva Rocha;1005;eva@x.com;FIDELIZACAO TOP MOVEL B2B;Sup Inexistente;;",
         "Fabio Nunes;1006.0;fabio@x.com;ATENDIMENTO SUPORTE GN CS TOP B2B;Sup Amb;;",
         "Gabi Melo;1007;gabi@x.com;TOP CLASS B2B;Sup A;;",
-        "Hugo Alves;1008;hugo@x.com;TOP CLASS B2B;Sup A;;",
-        "Hugo Alves;1009;hugo2@x.com;TOP CLASS B2B;Sup A;;",
+        "Hugo Alves;1008;hugo@x.com;TOP CONVERGENTE B2B;Sup A;;",
+        "Hugo Alves;1009;hugo2@x.com;TOP CONVERGENTE B2B;Sup A;;",
         "Iris Costa;1010;iris-sem-arroba;CHAT B2B;Sup C;;",
         "Joao Pires;1011;joao@x.com;MINHAS SOLICITACOES B2B;Sup A;;",
         "Lia Torres;1012;lia@x.com;CHAT B2B;Sup C;01/01/2024;31/08/2026",
         "SUP A;9001;supa@x.com;SUPERVISAO;;;",
-        "Sup B;9002;supb@x.com;SUPERVISAO;;;",
+        "Sup B;9002;supb@x.com;CHAT B2B;;;",
+        "Mara Reis;1013;mara@x.com;TOP CLASS B2B;Sup A;;",
         "Sup C;9003;supc@x.com;SUPERVISAO;;01/01/2020;31/12/2025",
         "Sup Amb;9004;amb1@x.com;SUPERVISAO;;;",
         "Sup Amb;9005;amb2@x.com;SUPERVISAO;;;",
@@ -128,7 +131,7 @@ def test_execucao_completa(ambiente):
                              "Inconsistencias", "Auditoria", "Auditoria_Vinculos"]
     ws = wb["Saida_PowerAutomate"]
     assert list(ws.tables) == [pi.NOME_TABELA_PA]
-    assert ws.tables[pi.NOME_TABELA_PA].ref == f"A1:P{ws.max_row}"
+    assert ws.tables[pi.NOME_TABELA_PA].ref == f"A1:R{ws.max_row}"
     assert len(list(saida.glob("Indicadores_nov-2026_*.xlsx"))) == 1
     assert "Competência: nov/2026" in (saida / pi.NOME_LOG).read_text(encoding="utf-8")
 
@@ -155,6 +158,16 @@ def test_execucao_completa(ambiente):
     assert motivos["Kleber Ramos"] == "NAO_LOCALIZADO_COLAB"
     assert motivos["Lia Torres"] == "NAO_LOCALIZADO_COLAB"   # vigência encerrada
     assert "Total" not in resumo.index
+    assert motivos["Mara Reis"] == "GRUPO_FORA_DO_ESCOPO"
+    assert motivos["Sup B"] == "SUPERVISOR_NAO_RECEBE"
+    ana = pa.set_index("NOME_OPERADOR").loc["Ana Silva"]
+    assert (ana["QTD_AVALIADOS"], ana["QTD_ATINGIDOS"], ana["QTD_NAO_ATINGIDOS"]) == (3, 3, 0)
+    assert float(ana["PERC_METAS_ATINGIDAS"]) == 100.0
+    bruno = pa.set_index("NOME_OPERADOR").loc["Bruno Souza"]
+    assert (bruno["QTD_AVALIADOS"], bruno["QTD_ATINGIDOS"], bruno["QTD_NAO_ATINGIDOS"]) == (2, 1, 1)
+    assert float(bruno["PERC_METAS_ATINGIDAS"]) == 50.0
+    assert "Metas atingidas" in bruno["CORPO_EMAIL_HTML"]
+    assert "Não atingiu: 1" in bruno["CARTAO_TEAMS_JSON"]
     assert resumo.loc["Fabio Nunes", "MATRICULA"] == "1006"
 
     pa_i = pa.set_index("NOME_OPERADOR")
