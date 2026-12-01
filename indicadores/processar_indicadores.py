@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-processar_indicadores.py - v4.4.0
+processar_indicadores.py - v4.4.1
 
 Prepara a base de disparo individual de indicadores. NÃO envia nada:
 o envio é feito depois pelo Power Automate, lendo a tabela `tblDisparos`
@@ -60,7 +60,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSAO = "4.4.0"
+VERSAO = "4.4.1"
 
 # ---------------------------------------------------------------------------
 # CONFIGURAÇÃO
@@ -111,10 +111,6 @@ GRUPOS_ESCOPO = {
 # ela lista todos os cargos distintos e marca os que têm "SUPERV" mas não estão aqui.
 CARGOS_SUPERVISAO = [
     "SUPERVISOR",
-    "SUPERVISORA",
-    "SUPERVISOR DE ATENDIMENTO",
-    "SUPERVISOR DE OPERACOES",
-    "SUPERVISOR OPERACIONAL",
 ]
 
 # Grupos bloqueados com motivo específico (também ficam fora do disparo).

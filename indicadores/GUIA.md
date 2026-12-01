@@ -1,4 +1,4 @@
-# Disparo de Indicadores – guia completo (v4.4.0)
+# Disparo de Indicadores – guia completo (v4.4.1)
 
 Este guia substitui o fluxo antigo "IND - Disparo de Indicadores". Ele tem 4 peças:
 
@@ -85,7 +85,7 @@ Abas: `Resumo_Disparo`, `Resultado_Indicadores`, `Saida_PowerAutomate` (tabela *
 - **Meta do mês**; se estiver vazia, usa a **Meta padrão**. A origem fica em `Resultado_Indicadores › ORIGEM_META`.
 - **Indicadores**: `% Aderência` casa com `Aderência`, `% Pausa` com `Pausa` (o `%` e os acentos são ignorados). Nomes realmente diferentes vão em `DE_PARA_INDICADORES`. Indicadores da exportação sem meta aparecem na aba Auditoria (`Indicadores sem meta – <visão>`).
 - **Escopo** (`GRUPOS_ESCOPO`): ATENDIMENTO SUPORTE GN CS TOP B2B, CHAT B2B, FIDELIZACAO TOP FIXA B2B, FIDELIZACAO TOP MOVEL B2B, TOP CLASS B2B e TOP CONVERGENTE B2B (TOP CLASS e TOP CONVERGENTE usam a visão **TOP – Eficiência**). Os 5 do piloto são só uma amostra. Outros grupos ficam `GRUPO_FORA_DO_ESCOPO`; Minhas Solicitações continua bloqueado.
-- **Supervisores não recebem, pelo CARGO**: só fica `SUPERVISOR_NAO_RECEBE` quem tem, no **próprio** cadastro da COLAB, um cargo da lista `CARGOS_SUPERVISAO`. Aparecer na coluna SUPERVISOR de outra pessoa **não** bloqueia ninguém. A aba **Cargos_COLAB** lista todos os cargos distintos (com quantidade), marca os aprovados e sinaliza em `REVISAR` os que parecem liderança e não estão na lista. Nome e cargo aparecem em Resumo_Disparo e Auditoria_Vinculos. Sem coluna CARGO na COLAB, ninguém é bloqueado como supervisor (aviso no log e na Auditoria).
+- **Supervisores não recebem, pelo CARGO**: só fica `SUPERVISOR_NAO_RECEBE` quem tem, no **próprio** cadastro da COLAB, o cargo **SUPERVISOR** (lista `CARGOS_SUPERVISAO`). Aparecer na coluna SUPERVISOR de outra pessoa **não** bloqueia ninguém. A aba **Cargos_COLAB** lista todos os cargos distintos (com quantidade), marca os aprovados e sinaliza em `REVISAR` os que parecem liderança e não estão na lista. Nome e cargo aparecem em Resumo_Disparo e Auditoria_Vinculos. Sem coluna CARGO na COLAB, ninguém é bloqueado como supervisor (aviso no log e na Auditoria).
 - **Contagem de metas** por pessoa: `QTD_AVALIADOS`, `QTD_ATINGIDOS`, `QTD_NAO_ATINGIDOS` e `PERC_METAS_ATINGIDAS` (nas abas Resumo_Disparo e Saida_PowerAutomate, no e-mail e no cartão).
 - Resultado **igual** à meta = atingida. Indicador vazio ou sem meta não entra na conta.
 - Classificação: todas atingidas = `BOM_RESULTADO`; algumas = `ATENCAO`; nenhuma = `REQUER_ATUACAO`.

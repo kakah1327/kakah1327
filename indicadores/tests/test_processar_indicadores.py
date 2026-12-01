@@ -68,7 +68,7 @@ def criar_colab(caminho: Path):
         "Joao Pires;1011;joao@x.com;MINHAS SOLICITACOES B2B;Sup A;;",
         "Lia Torres;1012;lia@x.com;CHAT B2B;Sup C;01/01/2024;31/08/2026",
         "SUP A;9001;supa@x.com;SUPERVISAO;;;;Supervisor de Operações",
-        "Sup B;9002;supb@x.com;CHAT B2B;;;;Supervisora",
+        "Sup B;9002;supb@x.com;CHAT B2B;;;;SUPERVISOR",
         "Mara Reis;1013;mara@x.com;TOP CLASS B2B;Sup A;;;Analista",
         "Nina Paz;1014;nina@x.com;CHAT B2B;Sup C;;;Coordenador",
         "Sup C;9003;supc@x.com;SUPERVISAO;;01/01/2020;31/12/2025",
@@ -133,7 +133,8 @@ def test_execucao_completa(ambiente):
                              "Inconsistencias", "Auditoria", "Auditoria_Vinculos",
                              "Cargos_COLAB"]
     cargos = ler(saida, "Cargos_COLAB").set_index("CARGO_NORMALIZADO")
-    assert cargos.loc["SUPERVISORA", "APROVADO_COMO_SUPERVISAO"] == "SIM"
+    assert cargos.loc["SUPERVISOR", "APROVADO_COMO_SUPERVISAO"] == "SIM"
+    assert cargos.loc["SUPERVISOR DE OPERACOES", "APROVADO_COMO_SUPERVISAO"] == "NAO"
     assert cargos.loc["COORDENADOR", "REVISAR"].startswith("SIM")
     ws = wb["Saida_PowerAutomate"]
     assert list(ws.tables) == [pi.NOME_TABELA_PA]
@@ -168,7 +169,7 @@ def test_execucao_completa(ambiente):
     assert motivos["Mara Reis"] == ""                     # TOP CLASS voltou ao escopo
     assert resumo.loc["Mara Reis", "VISAO_META"] == "TOP"
     assert motivos["Nina Paz"] == ""                      # Coordenador não está na lista
-    assert resumo.loc["Sup B", "CARGO"] == "Supervisora"
+    assert resumo.loc["Sup B", "CARGO"] == "SUPERVISOR"
     assert motivos["Sup B"] == "SUPERVISOR_NAO_RECEBE"
     ana = pa.set_index("NOME_OPERADOR").loc["Ana Silva"]
     assert (ana["QTD_AVALIADOS"], ana["QTD_ATINGIDOS"], ana["QTD_NAO_ATINGIDOS"]) == (3, 3, 0)
