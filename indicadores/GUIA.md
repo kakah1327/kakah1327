@@ -1,4 +1,4 @@
-# Disparo de Indicadores – guia completo (v4.3.0)
+# Disparo de Indicadores – guia completo (v4.4.0)
 
 Este guia substitui o fluxo antigo "IND - Disparo de Indicadores". Ele tem 4 peças:
 
@@ -74,7 +74,7 @@ py processar_indicadores.py --competencia nov/2026 --piloto-chaves CHAVE1,CHAVE2
 | `Saida_PowerAutomate_ATUAL.xlsx` | **O Power Automate lê este.** Sobrescrito a cada execução. |
 | `log_ultima_geracao.txt` | Resumo da última execução. |
 
-Abas: `Resumo_Disparo`, `Resultado_Indicadores`, `Saida_PowerAutomate` (tabela **tblDisparos**, só elegíveis), `Inconsistencias`, `Auditoria`, `Auditoria_Vinculos`.
+Abas: `Resumo_Disparo`, `Resultado_Indicadores`, `Saida_PowerAutomate` (tabela **tblDisparos**, só elegíveis), `Inconsistencias`, `Auditoria`, `Auditoria_Vinculos`, `Cargos_COLAB`.
 
 ### 1.6 Regras aplicadas
 - Remove linhas `Total`.
@@ -84,8 +84,8 @@ Abas: `Resumo_Disparo`, `Resultado_Indicadores`, `Saida_PowerAutomate` (tabela *
 - **E-mail do supervisor**: localizado pelo **nome do supervisor** na própria COLAB (cadastro vigente primeiro; se não houver, qualquer cadastro). Se o nome tiver mais de um e-mail (`SUPERVISOR_AMBIGUO`) ou não existir (`SUPERVISOR_NAO_LOCALIZADO_NA_COLAB`), o supervisor não é notificado. A origem fica em `Auditoria_Vinculos › ORIGEM_EMAIL_SUPERVISOR`.
 - **Meta do mês**; se estiver vazia, usa a **Meta padrão**. A origem fica em `Resultado_Indicadores › ORIGEM_META`.
 - **Indicadores**: `% Aderência` casa com `Aderência`, `% Pausa` com `Pausa` (o `%` e os acentos são ignorados). Nomes realmente diferentes vão em `DE_PARA_INDICADORES`. Indicadores da exportação sem meta aparecem na aba Auditoria (`Indicadores sem meta – <visão>`).
-- **Escopo = 5 grupos** (`GRUPOS_ESCOPO`): ATENDIMENTO SUPORTE GN CS TOP B2B, CHAT B2B, FIDELIZACAO TOP FIXA B2B, FIDELIZACAO TOP MOVEL B2B e TOP CONVERGENTE B2B. Qualquer outro grupo (TOP CLASS, MISSAO CRITICA…) fica `GRUPO_FORA_DO_ESCOPO`. Minhas Solicitações continua bloqueado com motivo próprio.
-- **Supervisores não recebem**: quem aparece como SUPERVISOR de alguém na COLAB só acompanha a operação e fica `SUPERVISOR_NAO_RECEBE`.
+- **Escopo** (`GRUPOS_ESCOPO`): ATENDIMENTO SUPORTE GN CS TOP B2B, CHAT B2B, FIDELIZACAO TOP FIXA B2B, FIDELIZACAO TOP MOVEL B2B, TOP CLASS B2B e TOP CONVERGENTE B2B (TOP CLASS e TOP CONVERGENTE usam a visão **TOP – Eficiência**). Os 5 do piloto são só uma amostra. Outros grupos ficam `GRUPO_FORA_DO_ESCOPO`; Minhas Solicitações continua bloqueado.
+- **Supervisores não recebem, pelo CARGO**: só fica `SUPERVISOR_NAO_RECEBE` quem tem, no **próprio** cadastro da COLAB, um cargo da lista `CARGOS_SUPERVISAO`. Aparecer na coluna SUPERVISOR de outra pessoa **não** bloqueia ninguém. A aba **Cargos_COLAB** lista todos os cargos distintos (com quantidade), marca os aprovados e sinaliza em `REVISAR` os que parecem liderança e não estão na lista. Nome e cargo aparecem em Resumo_Disparo e Auditoria_Vinculos. Sem coluna CARGO na COLAB, ninguém é bloqueado como supervisor (aviso no log e na Auditoria).
 - **Contagem de metas** por pessoa: `QTD_AVALIADOS`, `QTD_ATINGIDOS`, `QTD_NAO_ATINGIDOS` e `PERC_METAS_ATINGIDAS` (nas abas Resumo_Disparo e Saida_PowerAutomate, no e-mail e no cartão).
 - Resultado **igual** à meta = atingida. Indicador vazio ou sem meta não entra na conta.
 - Classificação: todas atingidas = `BOM_RESULTADO`; algumas = `ATENCAO`; nenhuma = `REQUER_ATUACAO`.
@@ -104,7 +104,7 @@ Auditoria lista todas as visões que existem no metas.xlsx para você copiar o n
 | FIDELIZACAO TOP FIXA B2B | Fidelizar Fixa – Eficiência |
 | FIDELIZACAO TOP MOVEL B2B | Fidelizar Móvel – Eficiência |
 | MINHAS SOLICITACOES B2B | Minhas Solicitações – Resultado (bloqueado) |
-| TOP CLASS B2B e TOP CONVERGENTE B2B | **a confirmar** (configurado como "TOP – Eficiência" ou "TOP") |
+| TOP CLASS B2B e TOP CONVERGENTE B2B | TOP – Eficiência |
 | CHAT B2B | Chat B2B – Eficiência |
 
 Travessão (–) e hífen (-) são tratados como iguais. Cabeçalhos de meta no formato

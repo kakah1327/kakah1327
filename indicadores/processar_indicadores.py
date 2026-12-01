@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-processar_indicadores.py - v4.3.0
+processar_indicadores.py - v4.4.0
 
 Prepara a base de disparo individual de indicadores. NÃO envia nada:
 o envio é feito depois pelo Power Automate, lendo a tabela `tblDisparos`
@@ -31,8 +31,8 @@ Regras assumidas (ajuste aqui se a regra de negócio for outra):
    supervisor na COLAB (vigente primeiro). Nome com mais de um e-mail = não notifica.
  - Meta do mês; se vazia, coluna "Meta padrão".
  - "% Aderência" casa com "Aderência" (ver DE_PARA_INDICADORES).
- - Escopo: 5 grupos (GRUPOS_ESCOPO). Minhas Solicitações e TOP CLASS ficam fora.
- - Quem é SUPERVISOR na COLAB não recebe disparo (só acompanha a operação).
+ - Escopo: GRUPOS_ESCOPO (inclui TOP CLASS). Minhas Solicitações continua bloqueado.
+ - Só não recebe quem tem CARGO de supervisão no próprio cadastro (CARGOS_SUPERVISAO).
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSAO = "4.3.0"
+VERSAO = "4.4.0"
 
 # ---------------------------------------------------------------------------
 # CONFIGURAÇÃO
@@ -88,21 +88,34 @@ MAPA_GRUPO_VISAO = {
     "FIDELIZACAO TOP FIXA B2B": ["Fidelizar Fixa – Eficiência", "Fidelizar Fixa"],
     "FIDELIZACAO TOP MOVEL B2B": ["Fidelizar Móvel – Eficiência", "Fidelizar Móvel"],
     "MINHAS SOLICITACOES B2B": ["Minhas Solicitações – Resultado", "Minhas Solicitações"],
-    # CONFIRMAR o nome completo da visão TOP no metas.xlsx:
     "TOP CLASS B2B": ["TOP – Eficiência", "TOP"],
     "TOP CONVERGENTE B2B": ["TOP – Eficiência", "TOP"],
     "CHAT B2B": ["Chat B2B – Eficiência", "Chat"],
 }
 
-# Grupos no escopo do disparo. Qualquer outro grupo (ex.: TOP CLASS B2B, MISSAO CRITICA)
-# é processado só para auditoria e fica BLOQUEADO com GRUPO_FORA_DO_ESCOPO.
+# Grupos no escopo do disparo. Qualquer outro grupo (ex.: MISSAO CRITICA) é processado
+# só para auditoria e fica BLOQUEADO com GRUPO_FORA_DO_ESCOPO.
+# (O piloto usa uma amostra de 5 pessoas; o escopo total é este.)
 GRUPOS_ESCOPO = {
     "ATENDIMENTO SUPORTE GN CS TOP B2B",
     "CHAT B2B",
     "FIDELIZACAO TOP FIXA B2B",
     "FIDELIZACAO TOP MOVEL B2B",
+    "TOP CLASS B2B",
     "TOP CONVERGENTE B2B",
 }
+
+# Cargos (coluna CARGO da COLAB) que representam supervisão. Só quem tem um destes
+# cargos no PRÓPRIO cadastro fica SUPERVISOR_NAO_RECEBE. A comparação é exata
+# (sem acento e sem diferença de maiúscula). Confira a aba Cargos_COLAB depois de rodar:
+# ela lista todos os cargos distintos e marca os que têm "SUPERV" mas não estão aqui.
+CARGOS_SUPERVISAO = [
+    "SUPERVISOR",
+    "SUPERVISORA",
+    "SUPERVISOR DE ATENDIMENTO",
+    "SUPERVISOR DE OPERACOES",
+    "SUPERVISOR OPERACIONAL",
+]
 
 # Grupos bloqueados com motivo específico (também ficam fora do disparo).
 GRUPOS_BLOQUEADOS = {
@@ -141,6 +154,8 @@ ALIAS_COLAB_OPCIONAL = {
     "FIM": ["Fim Vigência", "Fim Vigencia", "Data Fim", "Dt Fim", "Vigência Fim",
             "Data Desligamento"],
     "STATUS": ["Status", "Situação", "Situacao"],
+    "CARGO": ["CARGO", "Cargo Colaborador", "Função", "Funcao", "Descrição Cargo",
+              "Descricao Cargo", "Desc Cargo"],
 }
 ALIAS_METAS = {
     "VISAO": ["Visão", "Visao", "Grupo", "Célula", "Celula"],
@@ -569,6 +584,8 @@ def ler_colab(caminho: Path, comp) -> pd.DataFrame:
             "EMAIL_SUPERVISOR": texto(pega("EMAIL_SUPERVISOR", i)).lower(),
             "INICIO": inicio,
             "VIGENTE": vigente,
+            "CARGO": texto(pega("CARGO", i)),
+            "CARGO_N": norm(pega("CARGO", i)),
         })
     df = pd.DataFrame(registros)
     if df.empty:
@@ -589,6 +606,7 @@ def vincular(nome_n: str, grupo_n: str, vig: pd.DataFrame, emails_por_nome: dict
     """Cruza um operador com a COLAB vigente por nome normalizado + grupo."""
     r = {"VINCULO": "", "MATRICULA": "", "EMAIL": "", "SUPERVISOR": "", "EMAIL_SUPERVISOR": "",
          "ORIGEM_EMAIL": "", "ORIGEM_SUPERVISOR": "", "ORIGEM_EMAIL_SUPERVISOR": "",
+         "CARGO": "", "CARGO_N": "",
          "CANDIDATOS_MESMO_GRUPO": 0,
          "GRUPOS_ENCONTRADOS": "", "MOTIVOS": []}
     cands = vig[vig["NOME_N"] == nome_n]
@@ -615,6 +633,7 @@ def vincular(nome_n: str, grupo_n: str, vig: pd.DataFrame, emails_por_nome: dict
     outros = ordenar_registros(vig[vig["MATRICULA"] == mat])
     r["VINCULO"] = "OK"
     r["MATRICULA"] = mat
+    r["CARGO"], r["CARGO_N"] = escolhido["CARGO"], escolhido["CARGO_N"]
 
     if email_valido(escolhido["EMAIL"]):
         r["EMAIL"], r["ORIGEM_EMAIL"] = escolhido["EMAIL"], "REGISTRO_DO_GRUPO"
@@ -1017,14 +1036,30 @@ def processar(args) -> dict:
     vig = colab[colab["VIGENTE"]]
     metas, visoes_metas = ler_metas(arq_metas, inconsistencias)
     emails_por_nome = indexar_emails_por_nome(colab)
-    # Quem aparece como SUPERVISOR na COLAB só acompanha a operação: não recebe disparo.
-    nomes_supervisores = {norm(x) for x in vig["SUPERVISOR"] if x}
+    # Supervisão é definida pelo CARGO da própria pessoa (nunca pela coluna SUPERVISOR).
+    cargos_sup = {norm(c) for c in CARGOS_SUPERVISAO}
+    tem_cargo = colab["CARGO_N"].map(bool).any()
+    if not tem_cargo:
+        log.warning("COLAB sem coluna CARGO preenchida: ninguém será bloqueado como supervisor.")
+    cargos = (vig.assign(_c=vig["CARGO_N"]).groupby("_c", dropna=False)
+              .agg(CARGO=("CARGO", "first"), QTD_REGISTROS_VIGENTES=("CARGO", "size"))
+              .reset_index(drop=False).rename(columns={"_c": "CARGO_NORMALIZADO"}))
+    cargos["APROVADO_COMO_SUPERVISAO"] = cargos["CARGO_NORMALIZADO"].isin(cargos_sup).map(
+        {True: "SIM", False: "NAO"})
+    cargos["REVISAR"] = ((cargos["APROVADO_COMO_SUPERVISAO"] == "NAO")
+                         & cargos["CARGO_NORMALIZADO"].str.contains("SUPERV|COORD|LIDER|GESTOR",
+                                                                     regex=True)).map(
+        {True: "SIM - parece liderança e não está em CARGOS_SUPERVISAO", False: ""})
+    cargos = cargos.sort_values("QTD_REGISTROS_VIGENTES", ascending=False)
     auditoria += [("Arquivo COLAB", str(arq_colab)), ("Registros COLAB", len(colab)),
                   ("Registros COLAB vigentes", len(vig)), ("Arquivo de metas", str(arq_metas)),
                   ("Metas carregadas (todas as competências)", len(metas)),
                   ("Metas da competência", sum(1 for k in metas if k[2] == comp)),
                   ("Metas padrão", sum(1 for k in metas if k[2] is None)),
-                  ("Visões no metas.xlsx", " | ".join(visoes_metas.values()))]
+                  ("Visões no metas.xlsx", " | ".join(visoes_metas.values())),
+                  ("Coluna CARGO na COLAB", "SIM" if tem_cargo else "NAO (ninguém bloqueado "
+                                                                  "como supervisor)"),
+                  ("Cargos aprovados como supervisão", " | ".join(CARGOS_SUPERVISAO))]
     indicadores_sem_meta: dict = {}
 
     # 4. Pessoa a pessoa
@@ -1043,8 +1078,6 @@ def processar(args) -> dict:
             motivos.append(GRUPOS_BLOQUEADOS[grupo_n])
         elif grupo_n and grupo_n not in GRUPOS_ESCOPO:
             motivos.append("GRUPO_FORA_DO_ESCOPO")
-        if nome_n in nomes_supervisores:
-            motivos.append("SUPERVISOR_NAO_RECEBE")
         visao = visao_do_grupo(grupo_n, visoes_metas)
         if grupo_n and visao is None:
             motivos.append("GRUPO_SEM_VISAO_DE_META")
@@ -1055,6 +1088,8 @@ def processar(args) -> dict:
                 f"Ajuste MAPA_GRUPO_VISAO com o nome completo da visão."))
         v = vincular(nome_n, grupo_n, vig, emails_por_nome)
         motivos += v["MOTIVOS"]
+        if v["CARGO_N"] and v["CARGO_N"] in cargos_sup:
+            motivos.append("SUPERVISOR_NAO_RECEBE")
         mat = v["MATRICULA"]
         chave = sha256(comp_txt, mat, grupo_n) if mat else sha256(comp_txt, "SEM_MATRICULA",
                                                                     nome_n, grupo_n)
@@ -1137,7 +1172,7 @@ def processar(args) -> dict:
         resumo.append({
             "CHAVE_DISPARO": chave, "COMPETENCIA": comp_txt, "GRUPO": grupo,
             "VISAO_META": visoes_metas.get(visao, ""), "NOME_OPERADOR": nome,
-            "MATRICULA": mat,
+            "MATRICULA": mat, "CARGO": v["CARGO"],
             "EMAIL_OPERADOR": v["EMAIL"], "NOME_SUPERVISOR": v["SUPERVISOR"],
             "EMAIL_SUPERVISOR": v["EMAIL_SUPERVISOR"], "NOTIFICAR_SUPERVISOR": notificar,
             "QTD_INDICADORES": len(linhas_ind), "QTD_AVALIADOS": avaliados,
@@ -1151,7 +1186,8 @@ def processar(args) -> dict:
         })
         vinculos.append({
             "NOME_OPERADOR": nome, "GRUPO": grupo, "NOME_NORMALIZADO": nome_n,
-            "RESULTADO_VINCULO": v["VINCULO"], "MATRICULA": mat,
+            "RESULTADO_VINCULO": v["VINCULO"], "MATRICULA": mat, "CARGO": v["CARGO"],
+            "CARGO_SUPERVISAO": "SIM" if v["CARGO_N"] in cargos_sup else "NAO",
             "QTD_MATRICULAS_MESMO_GRUPO": v["CANDIDATOS_MESMO_GRUPO"],
             "GRUPOS_ENCONTRADOS_NA_COLAB": v["GRUPOS_ENCONTRADOS"],
             "ORIGEM_EMAIL": v["ORIGEM_EMAIL"], "ORIGEM_SUPERVISOR": v["ORIGEM_SUPERVISOR"],
@@ -1216,6 +1252,7 @@ def processar(args) -> dict:
                                                  "GRUPO", "DETALHE"]),
         "Auditoria": pd.DataFrame(auditoria, columns=["ITEM", "VALOR"]),
         "Auditoria_Vinculos": pd.DataFrame(vinculos),
+        "Cargos_COLAB": cargos,
     }
     pasta_saida.mkdir(parents=True, exist_ok=True)
     slug = comp_txt.replace("/", "-")

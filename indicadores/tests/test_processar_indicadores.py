@@ -42,6 +42,7 @@ def criar_exportacao(caminho: Path):
         ["nov/2026", "CHAT B2B", "Lia Torres", "x", None, None, 0.90, None, None],
         ["nov/2026", "TOP CLASS B2B", "Mara Reis", "x", 0.90, None, None, None, None],
         ["nov/2026", "CHAT B2B", "Sup B", "x", None, None, 0.90, None, None],
+        ["nov/2026", "CHAT B2B", "Nina Paz", "x", None, None, 0.90, None, None],
         ["nov/2026", "", "Total", "", 0.8, None, 0.7, 0.1, 0.9],
     ]
     for l in linhas:
@@ -52,7 +53,7 @@ def criar_exportacao(caminho: Path):
 def criar_colab(caminho: Path):
     # Sem coluna de e-mail do supervisor: ele é achado pelo nome na própria COLAB.
     linhas = [
-        "NOME;MATRICULA;EMAIL;GRUPO;SUPERVISOR;Início Vigência;Fim Vigência",
+        "NOME;MATRICULA;EMAIL;GRUPO;SUPERVISOR;Início Vigência;Fim Vigência;CARGO",
         "Ana Silva;1001;ana@x.com;TOP CONVERGENTE B2B;Sup A;01/01/2025;",
         "Bruno Souza;1002;bruno@x.com;TOP CONVERGENTE B2B;;01/10/2026;",
         "Bruno Souza;1002;bruno@x.com;TOP CLASS B2B;Sup B;01/01/2025;",
@@ -66,9 +67,10 @@ def criar_colab(caminho: Path):
         "Iris Costa;1010;iris-sem-arroba;CHAT B2B;Sup C;;",
         "Joao Pires;1011;joao@x.com;MINHAS SOLICITACOES B2B;Sup A;;",
         "Lia Torres;1012;lia@x.com;CHAT B2B;Sup C;01/01/2024;31/08/2026",
-        "SUP A;9001;supa@x.com;SUPERVISAO;;;",
-        "Sup B;9002;supb@x.com;CHAT B2B;;;",
-        "Mara Reis;1013;mara@x.com;TOP CLASS B2B;Sup A;;",
+        "SUP A;9001;supa@x.com;SUPERVISAO;;;;Supervisor de Operações",
+        "Sup B;9002;supb@x.com;CHAT B2B;;;;Supervisora",
+        "Mara Reis;1013;mara@x.com;TOP CLASS B2B;Sup A;;;Analista",
+        "Nina Paz;1014;nina@x.com;CHAT B2B;Sup C;;;Coordenador",
         "Sup C;9003;supc@x.com;SUPERVISAO;;01/01/2020;31/12/2025",
         "Sup Amb;9004;amb1@x.com;SUPERVISAO;;;",
         "Sup Amb;9005;amb2@x.com;SUPERVISAO;;;",
@@ -128,7 +130,11 @@ def test_execucao_completa(ambiente):
 
     wb = load_workbook(saida / pi.NOME_ARQUIVO_PA)
     assert wb.sheetnames == ["Resumo_Disparo", "Resultado_Indicadores", "Saida_PowerAutomate",
-                             "Inconsistencias", "Auditoria", "Auditoria_Vinculos"]
+                             "Inconsistencias", "Auditoria", "Auditoria_Vinculos",
+                             "Cargos_COLAB"]
+    cargos = ler(saida, "Cargos_COLAB").set_index("CARGO_NORMALIZADO")
+    assert cargos.loc["SUPERVISORA", "APROVADO_COMO_SUPERVISAO"] == "SIM"
+    assert cargos.loc["COORDENADOR", "REVISAR"].startswith("SIM")
     ws = wb["Saida_PowerAutomate"]
     assert list(ws.tables) == [pi.NOME_TABELA_PA]
     assert ws.tables[pi.NOME_TABELA_PA].ref == f"A1:R{ws.max_row}"
@@ -140,7 +146,8 @@ def test_execucao_completa(ambiente):
     assert list(pa.columns) == pi.COLUNAS_PA
     assert "MATRICULA" not in pa.columns
     assert sorted(pa["NOME_OPERADOR"]) == ["Ana Silva", "Bruno Souza", "Carla Dias",
-                                           "Diego Lima", "Fabio Nunes", "Éva Rocha"]
+                                           "Diego Lima", "Fabio Nunes", "Mara Reis",
+                                           "Nina Paz", "Éva Rocha"]
     cls = pa.set_index("NOME_OPERADOR")["CLASSIFICACAO"]
     assert cls["Ana Silva"] == "BOM_RESULTADO"
     assert cls["Diego Lima"] == "BOM_RESULTADO"        # resultado igual à meta = atingida
@@ -158,7 +165,10 @@ def test_execucao_completa(ambiente):
     assert motivos["Kleber Ramos"] == "NAO_LOCALIZADO_COLAB"
     assert motivos["Lia Torres"] == "NAO_LOCALIZADO_COLAB"   # vigência encerrada
     assert "Total" not in resumo.index
-    assert motivos["Mara Reis"] == "GRUPO_FORA_DO_ESCOPO"
+    assert motivos["Mara Reis"] == ""                     # TOP CLASS voltou ao escopo
+    assert resumo.loc["Mara Reis", "VISAO_META"] == "TOP"
+    assert motivos["Nina Paz"] == ""                      # Coordenador não está na lista
+    assert resumo.loc["Sup B", "CARGO"] == "Supervisora"
     assert motivos["Sup B"] == "SUPERVISOR_NAO_RECEBE"
     ana = pa.set_index("NOME_OPERADOR").loc["Ana Silva"]
     assert (ana["QTD_AVALIADOS"], ana["QTD_ATINGIDOS"], ana["QTD_NAO_ATINGIDOS"]) == (3, 3, 0)
@@ -222,7 +232,7 @@ def test_execucao_completa(ambiente):
 
     aud = ler(saida, "Auditoria").set_index("ITEM")["VALOR"]
     assert "data (1).xlsx" in aud["Arquivos rejeitados"]
-    assert int(aud["Resultado – elegiveis"]) == 6
+    assert int(aud["Resultado – elegiveis"]) == 8
 
 
 def test_competencia_inexistente(ambiente):
